@@ -124,51 +124,58 @@ public class MineServer extends JFrame {
             t.setColumns(24);
         }
 
-        JPanel topo = new JPanel(new GridBagLayout());
+        JPanel jogo = new JPanel(new GridBagLayout());
+        jogo.setBorder(cartao("Jogo"));
         GridBagConstraints c = new GridBagConstraints();
         c.insets = new Insets(4, 6, 4, 6);
         c.anchor = GridBagConstraints.WEST;
         c.fill = GridBagConstraints.HORIZONTAL;
 
         c.gridx = 0; c.gridy = 0; c.weightx = 0;
-        topo.add(new JLabel("Versão do Minecraft:"), c);
+        jogo.add(rotuloForm("Versão do Minecraft:"), c);
         c.gridx = 1; c.weightx = 1;
-        topo.add(versaoBox, c);
+        jogo.add(versaoBox, c);
         c.gridx = 2; c.weightx = 0;
-        topo.add(detectarBtn, c);
+        jogo.add(detectarBtn, c);
 
         c.gridx = 0; c.gridy = 1;
-        topo.add(new JLabel("Porta:"), c);
+        jogo.add(rotuloForm("Tipo de servidor:"), c);
         c.gridx = 1;
-        topo.add(portaSpin, c);
-
-        c.gridx = 0; c.gridy = 2;
-        topo.add(new JLabel("Memória (MB):"), c);
-        c.gridx = 1;
-        topo.add(ramSpin, c);
-
-        c.gridx = 0; c.gridy = 3;
-        topo.add(new JLabel("Tipo de servidor:"), c);
-        c.gridx = 1;
-        topo.add(tipoBox, c);
+        jogo.add(tipoBox, c);
 
         forgeField.setToolTipText("Ex.: 47.2.0. Deixe em branco para usar a versão recomendada do Forge.");
-        c.gridx = 0; c.gridy = 4;
-        topo.add(carregadorLbl, c);
+        c.gridx = 0; c.gridy = 2;
+        jogo.add(carregadorLbl, c);
         c.gridx = 1;
-        topo.add(forgeField, c);
+        jogo.add(forgeField, c);
+
+        c.gridx = 0; c.gridy = 3;
+        jogo.add(rotuloForm("Pasta de mods:"), c);
+        c.gridx = 1;
+        jogo.add(modsField, c);
+        c.gridx = 2;
+        jogo.add(modsBtn, c);
+
+        c.gridx = 1; c.gridy = 4;
+        jogo.add(pularClienteChk, c);
 
         c.gridx = 0; c.gridy = 5;
-        topo.add(new JLabel("Pasta de mods:"), c);
+        jogo.add(rotuloForm("Memória (MB):"), c);
         c.gridx = 1;
-        topo.add(modsField, c);
-        c.gridx = 2;
-        topo.add(modsBtn, c);
+        jogo.add(ramSpin, c);
 
-        c.gridx = 1; c.gridy = 6;
+        JPanel conexao = new JPanel(new GridBagLayout());
+        conexao.setBorder(cartao("Conexão"));
+        c.gridx = 0; c.gridy = 0;
+        conexao.add(rotuloForm("Porta:"), c);
+        c.gridx = 1; c.weightx = 1;
+        conexao.add(portaSpin, c);
+        c.gridx = 2; c.weightx = 0;
+        conexao.add(diagBtn, c);
+
+        c.gridx = 1; c.gridy = 1;
         JPanel opcoes = new JPanel();
         opcoes.setLayout(new BoxLayout(opcoes, BoxLayout.Y_AXIS));
-        opcoes.add(pularClienteChk);
         opcoes.add(pirataChk);
         opcoes.add(bedrockChk);
         opcoes.add(tunelChk);
@@ -177,35 +184,9 @@ public class MineServer extends JFrame {
                 + "Se o Bedrock estiver liberado, cria também o endereço Bedrock.</html>");
         pirataChk.setToolTipText("<html>Deixa entrar quem usa Minecraft pirata/não original.<br>"
                 + "Qualquer um pode usar qualquer nome, então só passe o endereço para quem você conhece.</html>");
-        topo.add(opcoes, c);
-
-        javaField.setToolTipText("Deixe em branco para o app procurar o Java certo sozinho.");
-        c.gridx = 0; c.gridy = 7;
-        topo.add(new JLabel("Java do servidor (opcional):"), c);
-        c.gridx = 1;
-        topo.add(javaField, c);
-        c.gridx = 2;
-        topo.add(javaBtn, c);
-
-        c.gridx = 0; c.gridy = 8;
-        topo.add(new JLabel("Pasta dos servidores:"), c);
-        c.gridx = 1;
-        topo.add(pastaField, c);
-        c.gridx = 2;
-        topo.add(pastaBtn, c);
-
-        JPanel botoes = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        botoes.add(abrirPastaBtn);
-        botoes.add(diagBtn);
-        JButton atualizarAppBtn = new JButton("Procurar atualização");
-        atualizarAppBtn.setToolTipText("Vê se saiu uma versão nova do Mine Server");
-        atualizarAppBtn.addActionListener(e -> procurarAtualizacao(true));
-        botoes.add(atualizarAppBtn);
-        c.gridx = 0; c.gridy = 9; c.gridwidth = 3;
-        topo.add(botoes, c);
+        conexao.add(opcoes, c);
 
         JPanel enderecos = new JPanel(new GridBagLayout());
-        enderecos.setBorder(cartao("Endereços para conectar (IP:porta)"));
         addLinha(enderecos, 0, "Neste computador:", localField);
         addLinha(enderecos, 1, "Rede local (mesmo Wi-Fi):", lanField);
         addLinha(enderecos, 2, "Rede virtual (VPN):", vpnField);
@@ -219,12 +200,70 @@ public class MineServer extends JFrame {
                 + "O Diagnóstico de conexão diz se funciona na sua internet.</html>");
         addLinha(enderecos, 5, "Bedrock (celular/console):", bedrockField);
         bedrockField.setToolTipText("No Bedrock: Jogar > Servidores > Adicionar servidor. Use este IP e esta porta.");
+        JLabel todos = new JLabel("Todos os endereços");
+        todos.setFont(fonteBase().deriveFont(Font.BOLD, 12.5f));
+        todos.setForeground(COR_SUAVE);
+        todos.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, COR_BORDA),
+                BorderFactory.createEmptyBorder(10, 6, 2, 6)));
+        c.gridx = 0; c.gridy = 2; c.gridwidth = 3; c.insets = new Insets(10, 0, 0, 0);
+        conexao.add(todos, c);
+        c.gridy = 3; c.insets = new Insets(0, 0, 0, 0);
+        conexao.add(enderecos, c);
+        c.gridwidth = 1; c.insets = new Insets(4, 6, 4, 6);
 
-        topo.setBorder(cartao("Configuração do servidor"));
-        JPanel norte = new JPanel(new BorderLayout());
+        JPanel avancado = new JPanel(new GridBagLayout());
+        avancado.setBorder(cartao("Avançado"));
+        javaField.setToolTipText("Deixe em branco para o app procurar o Java certo sozinho.");
+        c.gridx = 0; c.gridy = 0;
+        avancado.add(rotuloForm("Java do servidor (opcional):"), c);
+        c.gridx = 1; c.weightx = 1;
+        avancado.add(javaField, c);
+        c.gridx = 2; c.weightx = 0;
+        avancado.add(javaBtn, c);
+        c.gridx = 0; c.gridy = 1;
+        avancado.add(rotuloForm("Pasta dos servidores:"), c);
+        c.gridx = 1;
+        avancado.add(pastaField, c);
+        c.gridx = 2;
+        avancado.add(pastaBtn, c);
+        JPanel botoes = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        botoes.add(abrirPastaBtn);
+        JButton atualizarAppBtn = new JButton("Procurar atualização");
+        atualizarAppBtn.setToolTipText("Vê se saiu uma versão nova do Mine Server");
+        atualizarAppBtn.addActionListener(e -> procurarAtualizacao(true));
+        botoes.add(atualizarAppBtn);
+        c.gridx = 0; c.gridy = 2; c.gridwidth = 3;
+        avancado.add(botoes, c);
+        c.gridwidth = 1;
+
+        boolean mostrarAvancado = PREFS.getBoolean("ui.avancado", false);
+        avancado.setVisible(mostrarAvancado);
+        JButton avancadoBtn = new JButton(mostrarAvancado ? "▾  Esconder opções avançadas" : "▸  Opções avançadas (Java, pasta dos servidores, atualização)");
+        avancadoBtn.putClientProperty("JButton.buttonType", "borderless");
+        avancadoBtn.setForeground(COR_SUAVE);
+        avancadoBtn.addActionListener(e -> {
+            boolean v = !avancado.isVisible();
+            avancado.setVisible(v);
+            PREFS.putBoolean("ui.avancado", v);
+            avancadoBtn.setText(v ? "▾  Esconder opções avançadas" : "▸  Opções avançadas (Java, pasta dos servidores, atualização)");
+            avancado.revalidate();
+            if (v) SwingUtilities.invokeLater(() -> avancado.scrollRectToVisible(new Rectangle(0, 0, 10, avancado.getHeight())));
+        });
+
+        JPanel norte = new JPanel(new GridBagLayout());
         norte.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
-        norte.add(topo, BorderLayout.NORTH);
-        norte.add(enderecos, BorderLayout.CENTER);
+        GridBagConstraints n = new GridBagConstraints();
+        n.gridx = 0; n.weightx = 1; n.fill = GridBagConstraints.HORIZONTAL; n.anchor = GridBagConstraints.NORTH;
+        n.gridy = 0; norte.add(montarDestaque(), n);
+        n.gridy = 1; norte.add(jogo, n);
+        n.gridy = 2; norte.add(conexao, n);
+        n.gridy = 3; n.fill = GridBagConstraints.NONE; n.anchor = GridBagConstraints.WEST;
+        n.insets = new Insets(0, 8, 0, 0);
+        norte.add(avancadoBtn, n);
+        n.gridy = 4; n.fill = GridBagConstraints.HORIZONTAL; n.insets = new Insets(0, 0, 0, 0);
+        norte.add(avancado, n);
+        n.gridy = 5; n.weighty = 1;
+        norte.add(Box.createGlue(), n);
 
 
         JPanel sul = new JPanel(new BorderLayout(6, 0));
@@ -245,7 +284,7 @@ public class MineServer extends JFrame {
         painelConsole.add(new JScrollPane(console), BorderLayout.CENTER);
         painelConsole.add(sul, BorderLayout.SOUTH);
         JSplitPane divisor = new JSplitPane(JSplitPane.VERTICAL_SPLIT, abas, painelConsole);
-        divisor.setResizeWeight(0.6);
+        divisor.setResizeWeight(0.75);
         divisor.setDividerLocation(500);
         setLayout(new BorderLayout());
         add(divisor, BorderLayout.CENTER);
@@ -329,6 +368,10 @@ public class MineServer extends JFrame {
             if (!t.isBlank() && t.contains(":")) {
                 Toolkit.getDefaultToolkit().getSystemClipboard()
                         .setContents(new StringSelection(t), null);
+                copiar.setText("Copiado!");
+                javax.swing.Timer volta = new javax.swing.Timer(1400, ev -> copiar.setText("Copiar"));
+                volta.setRepeats(false);
+                volta.start();
             }
         });
         c.gridx = 2; c.weightx = 0;
@@ -4180,7 +4223,7 @@ public class MineServer extends JFrame {
 
     // ================================================================== Mine Server: visual
 
-    static final String VERSAO_APP = "2.7";
+    static final String VERSAO_APP = "2.8";
     static final Color COR_FUNDO = new Color(0x12161B);
     static final Color COR_CARTAO = new Color(0x1A2028);
     static final Color COR_BORDA = new Color(0x2A323D);
@@ -4280,7 +4323,30 @@ public class MineServer extends JFrame {
         limpar.putClientProperty("JButton.buttonType", "borderless");
         limpar.addActionListener(e -> console.setText(""));
         tituloConsole.add(tc, BorderLayout.WEST);
-        tituloConsole.add(limpar, BorderLayout.EAST);
+        JButton expandir = new JButton("Expandir");
+        expandir.putClientProperty("JButton.buttonType", "borderless");
+        expandir.setToolTipText("Deixa o console maior ou menor");
+        expandir.addActionListener(e -> {
+            boolean grande = divisor.getDividerLocation() < divisor.getHeight() * 0.5;
+            divisor.setDividerLocation(grande ? 0.74 : 0.28);
+            expandir.setText(grande ? "Expandir" : "Recolher");
+        });
+        divisor.addComponentListener(new java.awt.event.ComponentAdapter() {
+            private boolean ajustado;
+
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                if (!ajustado && divisor.getHeight() > 200) {
+                    ajustado = true;
+                    divisor.setDividerLocation(0.74);
+                }
+            }
+        });
+        JPanel botoesConsole = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        botoesConsole.setOpaque(false);
+        botoesConsole.add(expandir);
+        botoesConsole.add(limpar);
+        tituloConsole.add(botoesConsole, BorderLayout.EAST);
         painelConsole.add(tituloConsole, BorderLayout.NORTH);
         painelConsole.setBackground(COR_CARTAO);
         comandoField.putClientProperty("JTextField.placeholderText",
@@ -4642,6 +4708,13 @@ public class MineServer extends JFrame {
         private float alvo;
         private final javax.swing.Timer anim;
 
+        @Override
+        public void setEnabled(boolean b) {
+            super.setEnabled(b);
+            setCursor(Cursor.getPredefinedCursor(b ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+            setForeground(b ? Color.WHITE : new Color(0x5B6675));
+        }
+
         Botao(String texto, Color cor, Icon icone) {
             super(texto, icone);
             this.cor = cor;
@@ -4683,7 +4756,16 @@ public class MineServer extends JFrame {
             Graphics2D g = (Graphics2D) g0.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             int w = getWidth(), h = getHeight();
-            Color base = isEnabled() ? cor : new Color(0x2A313B);
+            if (!isEnabled()) {
+                g.setColor(new Color(0x1A2028));
+                g.fillRoundRect(0, 0, w - 1, h - 1, 12, 12);
+                g.setColor(COR_BORDA);
+                g.drawRoundRect(0, 0, w - 1, h - 2, 12, 12);
+                g.dispose();
+                super.paintComponent(g0);
+                return;
+            }
+            Color base = cor;
             if (isEnabled() && hover > 0) base = mistura(base, Color.WHITE, 0.14f * hover);
             if (getModel().isPressed()) base = mistura(base, Color.BLACK, 0.18f);
             if (isEnabled() && hover > 0) {
@@ -7414,6 +7496,138 @@ public class MineServer extends JFrame {
         }
     }
 
+    // ================================================================== Visual 2.8
+
+    private final JLabel destaqueEndereco = new JLabel("Servidor parado");
+    private final JLabel destaqueDica = new JLabel(" ");
+    private final JButton destaqueCopiar = new Botao("Copiar", VERDE, null);
+    private String destaqueTexto = "";
+
+    private static JLabel rotuloForm(String t) {
+        JLabel l = new JLabel(t);
+        l.setForeground(new Color(0xB8C1CC));
+        return l;
+    }
+
+    /** Cartão no topo da aba Servidor com o melhor endereço para os amigos e um botão Copiar grande. */
+    private JPanel montarDestaque() {
+        JPanel p = new JPanel(new BorderLayout(16, 0));
+        p.setBorder(cartao("Endereço para os amigos"));
+        destaqueEndereco.setFont(fonteMono(22f).deriveFont(Font.BOLD));
+        destaqueEndereco.setForeground(COR_SUAVE);
+        destaqueDica.setFont(fonteBase().deriveFont(12.5f));
+        destaqueDica.setForeground(COR_SUAVE);
+        JPanel textos = new JPanel(new GridLayout(2, 1, 0, 4));
+        textos.add(destaqueEndereco);
+        textos.add(destaqueDica);
+        destaqueCopiar.setEnabled(false);
+        destaqueCopiar.setToolTipText("Copia o endereço para mandar aos amigos");
+        destaqueCopiar.addActionListener(e -> {
+            if (destaqueTexto.isEmpty()) return;
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(destaqueTexto), null);
+            toast("Endereço copiado: " + destaqueTexto, VERDE);
+        });
+        JPanel dir = new JPanel(new GridBagLayout());
+        dir.add(destaqueCopiar);
+        p.add(textos, BorderLayout.CENTER);
+        p.add(dir, BorderLayout.EAST);
+        javax.swing.Timer t = new javax.swing.Timer(1500, e -> atualizarDestaque());
+        t.start();
+        atualizarDestaque();
+        return p;
+    }
+
+    private static String primeiroEndereco(String s) {
+        if (s == null) return null;
+        String t = s.trim().split("\\s+")[0];
+        return t.matches("[A-Za-z0-9.-]+\\.[A-Za-z0-9-]+(:\\d+)?") ? t : null;
+    }
+
+    /** Escolhe o endereço que funciona de mais lugares: túnel, depois rede virtual, depois rede local. */
+    private void atualizarDestaque() {
+        String end = null, dica;
+        if (servidor == null) {
+            dica = "Clique em Iniciar servidor. O endereço para os amigos aparece aqui.";
+        } else {
+            String tunel = primeiroEndereco(tunelField.getText());
+            String vpn = vpnField.getText().startsWith("nenhuma") ? null : primeiroEndereco(vpnField.getText());
+            String lan = primeiroEndereco(lanField.getText());
+            if (tunel != null) {
+                end = tunel;
+                dica = "Túnel playit.gg: funciona de qualquer internet, sem VPN.";
+            } else if (vpn != null) {
+                end = vpn;
+                java.util.regex.Matcher m = Pattern.compile("\\(([^)]+)\\)").matcher(vpnField.getText());
+                dica = "Rede virtual" + (m.find() ? " " + m.group(1) : "") + ": seu amigo precisa estar na mesma rede.";
+            } else if (lan != null) {
+                end = lan;
+                dica = "Só para quem está no mesmo Wi-Fi. Para amigos de fora, ligue o túnel ou uma VPN.";
+            } else {
+                dica = "Procurando o endereço...";
+            }
+            if (end != null && !online) dica = "Aguarde o servidor ficar online.  " + dica;
+        }
+        destaqueTexto = end == null ? "" : end;
+        String rot = end == null ? (servidor == null ? "Servidor parado" : "Iniciando...") : end;
+        if (!rot.equals(destaqueEndereco.getText())) destaqueEndereco.setText(rot);
+        if (!dica.equals(destaqueDica.getText())) destaqueDica.setText(dica);
+        destaqueEndereco.setForeground(end != null && online ? VERDE_CLARO : end != null ? COR_TEXTO : COR_SUAVE);
+        destaqueCopiar.setEnabled(end != null);
+    }
+
+    /** Ícone redondo dos avisos (informação, alerta, erro, pergunta) nas cores do app. */
+    static final class IconeAviso implements Icon {
+        private final Color cor;
+        private final String simbolo;
+
+        IconeAviso(Color cor, String simbolo) {
+            this.cor = cor;
+            this.simbolo = simbolo;
+        }
+
+        @Override
+        public void paintIcon(Component c, Graphics g0, int x, int y) {
+            Graphics2D g = (Graphics2D) g0.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g.setColor(new Color(cor.getRed(), cor.getGreen(), cor.getBlue(), 45));
+            g.fillOval(x, y, 40, 40);
+            g.setColor(cor);
+            g.fillOval(x + 6, y + 6, 28, 28);
+            g.setColor(Color.WHITE);
+            g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 18));
+            FontMetrics fm = g.getFontMetrics();
+            g.drawString(simbolo, x + 20 - fm.stringWidth(simbolo) / 2, y + 20 + (fm.getAscent() - fm.getDescent()) / 2);
+            g.dispose();
+        }
+
+        @Override
+        public int getIconWidth() {
+            return 40;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return 40;
+        }
+    }
+
+    /** Avisos e confirmações com o visual do app: ícones próprios, fonte maior, faixa verde no topo. */
+    static void estilizarDialogos() {
+        UIManager.put("OptionPane.informationIcon", new IconeAviso(AZUL, "i"));
+        UIManager.put("OptionPane.warningIcon", new IconeAviso(AMARELO, "!"));
+        UIManager.put("OptionPane.errorIcon", new IconeAviso(VERMELHO, "×"));
+        UIManager.put("OptionPane.questionIcon", new IconeAviso(VERDE, "?"));
+        UIManager.put("OptionPane.border", new javax.swing.plaf.BorderUIResource(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(3, 0, 0, 0, VERDE),
+                BorderFactory.createEmptyBorder(20, 22, 14, 22))));
+        UIManager.put("OptionPane.messageFont", new javax.swing.plaf.FontUIResource(fonteBase().deriveFont(14f)));
+        UIManager.put("OptionPane.buttonFont", new javax.swing.plaf.FontUIResource(fonteBase().deriveFont(Font.BOLD, 13f)));
+        UIManager.put("OptionPane.messageForeground", COR_TEXTO);
+        UIManager.put("OptionPane.buttonMinimumWidth", 96);
+        UIManager.put("OptionPane.iconMessageGap", 16);
+    }
+
     // ================================================================== Pacote pros amigos
 
     /** Mod Fabric que se declara "só servidor" (amigo não precisa). */
@@ -8331,6 +8545,7 @@ public class MineServer extends JFrame {
         System.setProperty("awt.useSystemAAFontSettings", "on");
         System.setProperty("swing.aatext", "true");
         configurarTema();
+        estilizarDialogos();
         SwingUtilities.invokeLater(() -> {
             Splash splash = new Splash();
             splash.mostrar();
