@@ -42,7 +42,7 @@ jobs:
         if: steps.versao.outputs.existe == 'nao'
         run: |
           mkdir -p pacote/MineServer/lib
-          curl -fsSL -o pacote/MineServer/lib/flatlaf-3.8.jar https://repo1.maven.org/maven2/com/formdev/flatlaf/3.8/flatlaf-3.8.jar
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 15 -o pacote/MineServer/lib/flatlaf-3.8.jar https://repo1.maven.org/maven2/com/formdev/flatlaf/3.8/flatlaf-3.8.jar
           echo "5e06f19b28ef1fa1543fa99ac632903aa2cede6b  pacote/MineServer/lib/flatlaf-3.8.jar" | sha1sum -c -
           cp MineServer.jar MineServer.java compilar.bat iniciar.bat LEIA-ME.md pacote/MineServer/
           cd pacote && zip -r ../MineServer.zip MineServer
