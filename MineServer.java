@@ -3057,6 +3057,10 @@ public class MineServer extends JFrame {
         lb.add(carregar);
         lb.add(salvarAlt);
         lb.add(excluir);
+        JButton pacoteBtn = new JButton("Pacote pros amigos...");
+        pacoteBtn.setToolTipText("Gera um .zip com os mods certos, o instalador e o passo a passo para seus amigos entrarem");
+        pacoteBtn.addActionListener(e -> abrirPacoteAmigos());
+        lb.add(pacoteBtn);
         perfilIniciarBtn.setVisible(false);
 
         JPanel cartaoLoadouts = new JPanel(new BorderLayout(0, 10));
@@ -4176,7 +4180,7 @@ public class MineServer extends JFrame {
 
     // ================================================================== Mine Server: visual
 
-    static final String VERSAO_APP = "2.6";
+    static final String VERSAO_APP = "2.7";
     static final Color COR_FUNDO = new Color(0x12161B);
     static final Color COR_CARTAO = new Color(0x1A2028);
     static final Color COR_BORDA = new Color(0x2A323D);
@@ -6406,6 +6410,10 @@ public class MineServer extends JFrame {
         bi.add(remover);
         bi.add(abrir);
         bi.add(atualizar);
+        JButton pacote = new JButton("Pacote pros amigos...");
+        pacote.setToolTipText("Gera um .zip com estes mods, o instalador e o passo a passo para seus amigos");
+        pacote.addActionListener(e -> abrirPacoteAmigos());
+        bi.add(pacote);
         JPanel cartaoInst = new JPanel(new BorderLayout(0, 8));
         cartaoInst.setBorder(cartao("Mods instalados"));
         modsInstTitulo.setForeground(COR_SUAVE);
@@ -7380,6 +7388,7 @@ public class MineServer extends JFrame {
                 SwingUtilities.invokeLater(() -> {
                     if (servidor == null) return;
                     tunelField.setText(texto);
+                    PREFS.put("tunel.endereco", java);
                     toast("Túnel ligado: " + java, VERDE);
                 });
             } catch (Cancelado e) {
@@ -7403,6 +7412,268 @@ public class MineServer extends JFrame {
             p.descendants().forEach(ProcessHandle::destroy);
             p.destroy();
         }
+    }
+
+    // ================================================================== Pacote pros amigos
+
+    /** Mod Fabric que se declara "só servidor" (amigo não precisa). */
+    private static boolean soServidorFabric(File jar) {
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(jar)) {
+            ZipEntry e = z.getEntry("fabric.mod.json");
+            if (e == null) return false;
+            return Pattern.compile("\"environment\"\\s*:\\s*\"server\"").matcher(lerTexto(z, e)).find();
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private void abrirPacoteAmigos() {
+        int t = tipo();
+        String ver = versaoTela();
+        if (ver.isEmpty() || ver.equals("null")) {
+            JOptionPane.showMessageDialog(this, "Escolha a versão do Minecraft na aba Servidor primeiro.");
+            return;
+        }
+        File mods = new File(modsField.getText().trim());
+        int nMods = t == 0 ? 0 : contarMods(mods);
+        JCheckBox visual = new JCheckBox("Incluir os mods só de visual que você usa (minimapa, shaders, FPS...)", true);
+        visual.setToolTipText("Não são obrigatórios para entrar, mas deixam o jogo igual ao seu.");
+        JCheckBox configs = new JCheckBox("Incluir as configurações do modpack (config, kubejs, defaultconfigs...)", true);
+        JCheckBox instalador = new JCheckBox("Incluir o instalador do " + (t == 0 ? "carregador" : NOMES_CARREGADOR[t]), true);
+        if (t == 0) {
+            visual.setEnabled(false);
+            configs.setEnabled(false);
+            instalador.setEnabled(false);
+            instalador.setSelected(false);
+        }
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        p.add(new JLabel("<html><div style='width:430px'>Gera um <b>.zip</b> para mandar aos seus amigos: tem os mods "
+                + "certos, o instalador e um passo a passo simples, com o endereço para entrar.<br><br>"
+                + "<font color='#8b96a5'>Minecraft " + escaparHtml(ver) + (t == 0 ? " (sem mods)"
+                : " + " + NOMES_CARREGADOR[t] + " " + (forgeField.getText().isBlank() ? "(recomendado)" : escaparHtml(forgeField.getText().trim()))
+                + " · " + Math.max(nMods, 0) + " mods na pasta") + "</font></div></html>"));
+        p.add(Box.createVerticalStrut(10));
+        p.add(visual);
+        p.add(configs);
+        p.add(instalador);
+        int r = JOptionPane.showConfirmDialog(this, p, "Pacote pros amigos", JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE);
+        if (r != JOptionPane.OK_OPTION) return;
+        if (t != 0 && nMods < 0) {
+            JOptionPane.showMessageDialog(this, "Não achei a pasta de mods: " + mods + "\nEscolha a pasta na aba Servidor.");
+            return;
+        }
+        String base = sanitizarNome(loadoutAtivo != null && !loadoutAtivo.isBlank() ? loadoutAtivo : "Minecraft " + ver);
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle("Onde salvar o pacote?");
+        File desktop = new File(System.getProperty("user.home"), "Desktop");
+        fc.setSelectedFile(new File(desktop.isDirectory() ? desktop : new File(System.getProperty("user.home")),
+                base + " - pacote pros amigos.zip"));
+        if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        File destino = fc.getSelectedFile();
+        if (!destino.getName().toLowerCase(Locale.ROOT).endsWith(".zip")) destino = new File(destino.getPath() + ".zip");
+        final File dest = destino;
+        final boolean incVisual = visual.isSelected(), incConfigs = configs.isSelected(), incInst = instalador.isSelected();
+        final String loaderTela = forgeField.getText().trim();
+        final String enderecos = enderecosParaAmigos();
+        toast("Montando o pacote... pode levar um minutinho.", AZUL);
+        new Thread(() -> {
+            try {
+                int[] n = montarPacoteAmigos(dest, t, ver, loaderTela, mods, incVisual, incConfigs, incInst, enderecos);
+                log("Pacote pros amigos pronto: " + dest + " (" + n[0] + " mods" + (n[1] > 0 ? ", " + n[1]
+                        + " só de visual de fora" : "") + ", " + (dest.length() / 1024 / 1024) + " MB).");
+                SwingUtilities.invokeLater(() -> {
+                    toast("Pacote pronto! Mande o arquivo para os seus amigos.", VERDE);
+                    try {
+                        Desktop.getDesktop().open(dest.getParentFile());
+                    } catch (Exception ignored) {
+                    }
+                });
+            } catch (Exception e) {
+                dest.delete();
+                log("Não consegui montar o pacote: " + e.getMessage());
+                SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this, "Não consegui montar o pacote:\n"
+                        + e.getMessage(), "Pacote pros amigos", JOptionPane.WARNING_MESSAGE));
+            }
+        }, "pacote-amigos").start();
+    }
+
+    /** Endereços que valem para quem está fora de casa (túnel, rede virtual, internet) e na mesma rede. */
+    private String enderecosParaAmigos() {
+        int porta = (Integer) portaSpin.getValue();
+        StringBuilder sb = new StringBuilder();
+        String tunel = PREFS.get("tunel.endereco", "");
+        if (servidor != null && tunelField.getText().contains(".")) tunel = tunelField.getText().split("\\s+")[0];
+        if (!tunel.isBlank()) sb.append("     > De qualquer lugar (túnel): ").append(tunel).append("\r\n");
+        for (String[] v : redesVirtuais()) {
+            sb.append("     > Pela rede virtual ").append(v[0]).append(": ").append(v[1]).append(':').append(porta)
+                    .append(v[0].startsWith("NordVPN") ? "   (você precisa estar no Meshnet do NordVPN junto)" : "   (você precisa estar na mesma rede)")
+                    .append("\r\n");
+        }
+        String lan = ipLan();
+        if (lan != null) sb.append("     > Na mesma casa / mesmo Wi-Fi: ").append(lan).append(':').append(porta).append("\r\n");
+        if (sb.length() == 0) sb.append("     > Peça o endereço para quem passou este pacote.\r\n");
+        return sb.toString();
+    }
+
+    /** Monta o zip. Devolve {mods incluídos, mods de visual deixados de fora}. */
+    private int[] montarPacoteAmigos(File destino, int t, String ver, String loaderTela, File mods, boolean incVisual,
+                                     boolean incConfigs, boolean incInst, String enderecos) throws Exception {
+        String nomeC = NOMES_CARREGADOR[t];
+        String loaderVer = loaderTela;
+        if (t != 0 && loaderVer.isEmpty()) {
+            try {
+                loaderVer = descobrirCarregador(t, ver);
+            } catch (Exception e) {
+                loaderVer = "";
+            }
+        }
+        File tmp = new File(destino.getPath() + ".montando");
+        int incluidos = 0, visuaisFora = 0;
+        List<String> foraVisual = new ArrayList<>();
+        String nomeInstalador = null;
+        String pasta = "Pacote " + sanitizarNome(loadoutAtivo != null && !loadoutAtivo.isBlank() ? loadoutAtivo : "Minecraft " + ver) + "/";
+        try (ZipOutputStream zo = new ZipOutputStream(new FileOutputStream(tmp))) {
+            if (t != 0) {
+                File[] jars = mods.listFiles((d, n) -> n.toLowerCase(Locale.ROOT).endsWith(".jar"));
+                if (jars != null) {
+                    Arrays.sort(jars, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+                    for (File j : jars) {
+                        if (soServidorFabric(j)) continue;
+                        boolean visual = soCliente(j.getName()) || soClienteFabric(j);
+                        if (visual && !incVisual) {
+                            visuaisFora++;
+                            foraVisual.add(j.getName());
+                            continue;
+                        }
+                        adicionarArquivoZip(zo, j, pasta + "mods/" + j.getName(), false);
+                        incluidos++;
+                    }
+                }
+                if (incConfigs) {
+                    File jogo = mods.getAbsoluteFile().getParentFile();
+                    for (String nome : PASTAS_PACK) {
+                        if (nome.equals("customnpcs")) continue;
+                        File o = jogo == null ? null : new File(jogo, nome);
+                        if (o != null && o.isDirectory()) adicionarPastaZip(zo, o, pasta + nome + "/");
+                    }
+                }
+                if (incInst) {
+                    try {
+                        String[] inst = urlInstalador(t, ver, loaderVer);
+                        File f = new File(PASTA_PLAYIT.getParentFile(), "instaladores/" + inst[1]);
+                        if (!f.isFile()) {
+                            log("Pacote: baixando o instalador do " + nomeC + "...");
+                            baixarArquivo(inst[0], f);
+                        }
+                        adicionarArquivoZip(zo, f, pasta + inst[1], false);
+                        nomeInstalador = inst[1];
+                    } catch (Exception e) {
+                        log("Pacote: não consegui incluir o instalador (" + e.getMessage() + "). O passo a passo explica onde baixar.");
+                    }
+                }
+            }
+            String txt = textoComoEntrar(t, ver, loaderVer, incluidos, nomeInstalador, enderecos, foraVisual, incConfigs);
+            zo.putNextEntry(new ZipEntry(pasta + "COMO ENTRAR.txt"));
+            zo.write(("﻿" + txt).getBytes(StandardCharsets.UTF_8));
+            zo.closeEntry();
+        }
+        Files.move(tmp.toPath(), destino.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        return new int[]{incluidos, visuaisFora};
+    }
+
+    /** {url, nome do arquivo} do instalador do carregador (para o jogo do amigo). */
+    @SuppressWarnings("unchecked")
+    private String[] urlInstalador(int t, String mc, String loaderVer) throws Exception {
+        if (loaderVer == null || loaderVer.isEmpty()) throw new IOException("versão do " + NOMES_CARREGADOR[t] + " desconhecida");
+        if (t == 1) {
+            String id = mc + "-" + loaderVer;
+            return new String[]{FORGE_MAVEN + id + "/forge-" + id + "-installer.jar", "forge-" + id + "-installer.jar"};
+        }
+        if (t == 2) {
+            return new String[]{NEO_MAVEN + loaderVer + "/neoforge-" + loaderVer + "-installer.jar",
+                    "neoforge-" + loaderVer + "-installer.jar"};
+        }
+        String inst = null;
+        Object lista = lerJson(baixarTextoUa("https://meta.fabricmc.net/v2/versions/installer"));
+        if (lista instanceof List) {
+            for (Object o : (List<Object>) lista) {
+                if ("true".equals(txt(caminhoJson(o, "stable")))) {
+                    inst = txt(caminhoJson(o, "version"));
+                    break;
+                }
+            }
+        }
+        if (inst == null) throw new IOException("não achei o instalador do Fabric");
+        return new String[]{"https://maven.fabricmc.net/net/fabricmc/fabric-installer/" + inst + "/fabric-installer-" + inst + ".jar",
+                "fabric-installer-" + inst + ".jar"};
+    }
+
+    private static void adicionarArquivoZip(ZipOutputStream zo, File f, String nome, boolean comprimir) throws IOException {
+        ZipEntry e = new ZipEntry(nome);
+        e.setTime(f.lastModified());
+        zo.putNextEntry(e);
+        Files.copy(f.toPath(), zo);
+        zo.closeEntry();
+    }
+
+    private static void adicionarPastaZip(ZipOutputStream zo, File pasta, String prefixo) throws IOException {
+        Path o = pasta.toPath();
+        Files.walkFileTree(o, new SimpleFileVisitor<Path>() {
+            @Override
+            public FileVisitResult visitFile(Path f, java.nio.file.attribute.BasicFileAttributes a) throws IOException {
+                String rel = o.relativize(f).toString().replace('\\', '/');
+                if (!rel.endsWith(".lock")) adicionarArquivoZip(zo, f.toFile(), prefixo + rel, true);
+                return FileVisitResult.CONTINUE;
+            }
+        });
+    }
+
+    static String textoComoEntrar(int t, String ver, String loaderVer, int nMods, String instalador, String enderecos,
+                                  List<String> foraVisual, boolean temConfigs) {
+        String nomeC = NOMES_CARREGADOR[t];
+        String nl = "\r\n";
+        StringBuilder s = new StringBuilder();
+        s.append("COMO ENTRAR NO SERVIDOR").append(nl).append("=======================").append(nl).append(nl);
+        s.append("Versão: Minecraft Java ").append(ver);
+        if (t != 0) s.append(" + ").append(nomeC).append(loaderVer.isEmpty() ? "" : " " + loaderVer).append(" (").append(nMods).append(" mods)");
+        s.append(nl).append(nl);
+        if (t == 0) {
+            s.append("1) Abra o Minecraft na versão ").append(ver).append(" (sem mods).").append(nl);
+        } else {
+            s.append("1) INSTALE O ").append(nomeC.toUpperCase(Locale.ROOT)).append(nl);
+            if (instalador != null) {
+                s.append("   - Dê dois cliques no arquivo ").append(instalador).append(" (precisa do Java instalado).").append(nl);
+            } else {
+                s.append("   - Baixe o instalador do ").append(nomeC).append(" para o Minecraft ").append(ver)
+                        .append(t == 1 ? " em https://files.minecraftforge.net" : t == 2 ? " em https://neoforged.net" : " em https://fabricmc.net/use/installer/")
+                        .append(nl);
+            }
+            s.append("   - Escolha \"Install client\" e clique em OK.").append(nl);
+            s.append("   - Usa TLauncher ou outro launcher? Nele, é só escolher a versão \"").append(ver).append(' ').append(nomeC)
+                    .append("\" na lista e pular este passo.").append(nl).append(nl);
+            s.append("2) COLOQUE OS MODS").append(nl);
+            s.append("   - Abra a pasta do jogo: aperte Windows + R, digite %appdata%\\.minecraft e dê Enter.").append(nl);
+            s.append("     (CurseForge: clique com o direito na instância > Open Folder.)").append(nl);
+            s.append("   - Se já existir uma pasta \"mods\" lá, mova os arquivos dela para outro lugar antes.").append(nl);
+            s.append("   - Copie a pasta \"mods\" deste pacote").append(temConfigs ? " (e as outras pastas, como \"config\")" : "")
+                    .append(" para dentro da pasta do jogo. Se perguntar, escolha substituir.").append(nl).append(nl);
+            s.append("3) ABRA O JOGO").append(nl);
+            s.append("   - No launcher, escolha o perfil ").append(nomeC).append(' ').append(ver).append(" e clique em Jogar.").append(nl).append(nl);
+        }
+        s.append(t == 0 ? "2" : "4").append(") ENTRE NO SERVIDOR").append(nl);
+        s.append("   - Multijogador > Adicionar servidor > cole um destes endereços:").append(nl);
+        s.append(enderecos);
+        s.append("   - Funciona com Minecraft original ou não original.").append(nl).append(nl);
+        if (foraVisual != null && !foraVisual.isEmpty()) {
+            s.append("Mods só de visual que não vieram (não fazem falta para entrar):").append(nl);
+            for (String n : foraVisual) s.append("  - ").append(n).append(nl);
+            s.append(nl);
+        }
+        s.append("Deu erro de \"mods diferentes\" ao entrar? Confira se a pasta mods ficou exatamente igual à deste pacote.").append(nl);
+        s.append(nl).append("Pacote gerado pelo Mine Server ").append(VERSAO_APP).append('.').append(nl);
+        return s.toString();
     }
 
     // ================================================================== Aba Jogadores
