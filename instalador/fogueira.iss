@@ -49,7 +49,7 @@ Filename: "{app}\Fogueira.exe"; Description: "Abrir a Fogueira agora"; Flags: no
 [Messages]
 ; "a Fogueira" no feminino (o texto padrão diz "o [name]").
 WelcomeLabel1=Bem-vindo ao instalador da Fogueira
-WelcomeLabel2=Isto vai instalar a Fogueira {#Versao} no seu computador.%n%nÉ rapidinho e não precisa de senha de administrador. Clique em Avançar para continuar.
+WelcomeLabel2=Isto vai instalar a Fogueira {#Versao} no seu computador.%n%nÉ rapidinho e não precisa de senha de administrador.
 SelectTasksLabel2=Escolha se quer um atalho na área de trabalho e clique em Avançar.
 ReadyLabel1=Tudo pronto para instalar a Fogueira no seu computador.
 PreparingDesc=Preparando para instalar a Fogueira no seu computador.
