@@ -1,0 +1,48 @@
+name: Teste dos servidores
+
+on:
+  push:
+    branches: [main]
+    paths: ["MineServer.java", ".github/workflows/teste.yml"]
+  workflow_dispatch:
+
+jobs:
+  servidor:
+    name: ${{ matrix.caso }}
+    runs-on: windows-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        caso:
+          - "vanilla:1.21.4"
+          - "vanilla:1.21.4::bedrock"
+          - "forge:1.20.1"
+          - "forge:1.16.5"
+          - "neoforge:1.21.1"
+          - "fabric:1.21.1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Compilar
+        shell: bash
+        run: |
+          javac -encoding UTF-8 --release 17 -d build MineServer.java
+      - name: Montar e ligar o servidor
+        shell: bash
+        run: |
+          java "-Dmineserver.autoteste=${{ matrix.caso }}" -cp build MineServer
+      - name: Guardar os logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ strategy.job-index }}
+          path: |
+            teste-servidores/**/logs/latest.log
+            teste-servidores/**/crash-reports/**
+            teste-servidores/**/installer.log
+            teste-servidores/**/*.log
+          if-no-files-found: ignore

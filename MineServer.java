@@ -379,6 +379,7 @@ public class MineServer extends JFrame {
     }
 
     private void log(String s) {
+        if (AUTOTESTE != null) System.out.println(s);
         SwingUtilities.invokeLater(() -> {
             try {
                 javax.swing.text.StyledDocument d = console.getStyledDocument();
@@ -1462,7 +1463,8 @@ public class MineServer extends JFrame {
             } else {
                 File jar = prepararJar(dir, versao);
                 alvo = List.of("-jar", jar.getName());
-                javaBin = resolverJava(Runtime.version().feature(), false);
+                javaBin = resolverJava(javaExigido(versao), false);
+                log("Java usado: " + javaBin);
             }
         }
         aceitarEula(dir);
@@ -1620,7 +1622,9 @@ public class MineServer extends JFrame {
                 if (bin.isFile()) return bin.getAbsolutePath();
             }
         }
-        throw new IOException("Não encontrei o Java " + exigido + " neste computador.\n"
+        File baixado = baixarJava(exigido);
+        if (baixado != null) return baixado.getAbsolutePath();
+        throw new IOException("Não encontrei o Java " + exigido + " neste computador e não consegui baixar.\n"
                 + "Instale o Java " + exigido + " (ex.: Eclipse Temurin, https://adoptium.net) e tente de novo,\n"
                 + "ou escolha o java.exe dele no campo \"Java do servidor\".");
     }
@@ -1661,6 +1665,7 @@ public class MineServer extends JFrame {
         raizes.add(Paths.get(home, ".minecraft", "runtime"));
         raizes.add(Paths.get(home, "Library", "Application Support", "minecraft", "runtime"));
         raizes.add(Paths.get(home, ".jdks"));
+        raizes.add(PASTA_JAVAS.toPath());
         raizes.add(Paths.get("/usr/lib/jvm"));
         raizes.add(Paths.get("/Library/Java/JavaVirtualMachines"));
         String jh = System.getenv("JAVA_HOME");
@@ -2275,8 +2280,8 @@ public class MineServer extends JFrame {
     private void aceitarEula(File dir) throws Exception {
         File eula = new File(dir, "eula.txt");
         if (eula.exists() && Files.readString(eula.toPath()).replace(" ", "").contains("eula=true")) return;
-        final boolean[] ok = {false};
-        SwingUtilities.invokeAndWait(() -> {
+        final boolean[] ok = {AUTOTESTE != null};
+        if (!ok[0]) SwingUtilities.invokeAndWait(() -> {
             int r = JOptionPane.showConfirmDialog(this,
                     "Para rodar um servidor é preciso aceitar o EULA do Minecraft:\n"
                             + "https://aka.ms/MinecraftEULA\n\nVocê aceita?",
@@ -3811,6 +3816,7 @@ public class MineServer extends JFrame {
     }
 
     private boolean confirmar(String texto, String titulo) throws Exception {
+        if (AUTOTESTE != null) return true;
         final int[] r = {JOptionPane.NO_OPTION};
         SwingUtilities.invokeAndWait(() -> r[0] = JOptionPane.showConfirmDialog(
                 this, texto, titulo, JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE));
@@ -7496,6 +7502,160 @@ public class MineServer extends JFrame {
         }
     }
 
+    // ================================================================== Java automático
+
+    static final File PASTA_JAVAS = new File(System.getProperty("user.home"), ".servidor-minecraft/java");
+
+    /** Baixa o Java (Eclipse Temurin JRE) da versão pedida para ~/.servidor-minecraft/java/<versão>. */
+    private File baixarJava(int v) {
+        String so = ehWindows() ? "windows" : System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("mac") ? "mac" : "linux";
+        String arch = System.getProperty("os.arch", "").matches("aarch64|arm64") ? "aarch64" : "x64";
+        String url = "https://api.adoptium.net/v3/binary/latest/" + v + "/ga/" + so + "/" + arch + "/jre/hotspot/normal/eclipse";
+        File destino = new File(PASTA_JAVAS, String.valueOf(v));
+        File arq = new File(PASTA_JAVAS, "java" + v + (so.equals("windows") ? ".zip" : ".tar.gz"));
+        try {
+            log("Baixando o Java " + v + " (Eclipse Temurin, uns 45 MB). Só acontece uma vez...");
+            definirStatus("Baixando o Java " + v + "...");
+            baixarArquivo(url, arq);
+            apagarPasta(destino);
+            destino.mkdirs();
+            if (arq.getName().endsWith(".zip")) {
+                extrairZip(arq, destino);
+            } else {
+                Process p = new ProcessBuilder("tar", "xzf", arq.getAbsolutePath(), "-C", destino.getAbsolutePath())
+                        .redirectErrorStream(true).start();
+                p.getInputStream().readAllBytes();
+                if (p.waitFor() != 0) throw new IOException("não consegui extrair o Java");
+            }
+            arq.delete();
+            String nome = ehWindows() ? "java.exe" : "java";
+            try (java.util.stream.Stream<Path> s = Files.walk(destino.toPath(), 5)) {
+                Optional<Path> bin = s.filter(x -> x.getFileName().toString().equals(nome) && x.getParent() != null
+                        && x.getParent().getFileName().toString().equals("bin")).findFirst();
+                if (bin.isPresent()) {
+                    bin.get().toFile().setExecutable(true);
+                    log("Java " + v + " instalado em " + bin.get().getParent().getParent());
+                    return bin.get().toFile();
+                }
+            }
+            throw new IOException("o arquivo baixado não tem o java");
+        } catch (Exception e) {
+            arq.delete();
+            log("Não consegui baixar o Java " + v + " sozinho: " + e.getMessage());
+            return null;
+        }
+    }
+
+    private static void extrairZip(File zip, File destino) throws IOException {
+        Path raiz = destino.toPath().toAbsolutePath().normalize();
+        try (ZipInputStream zi = new ZipInputStream(new FileInputStream(zip))) {
+            ZipEntry e;
+            while ((e = zi.getNextEntry()) != null) {
+                Path alvo = raiz.resolve(e.getName()).normalize();
+                if (!alvo.startsWith(raiz)) continue;
+                if (e.isDirectory()) {
+                    Files.createDirectories(alvo);
+                } else {
+                    Files.createDirectories(alvo.getParent());
+                    Files.copy(zi, alvo, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
+    }
+
+    // ================================================================== Autoteste (GitHub Actions)
+
+    static final String AUTOTESTE = System.getProperty("mineserver.autoteste");
+
+    /**
+     * Modo de teste automático: -Dmineserver.autoteste=tipo:versão[:carregador[:bedrock]].
+     * Monta o servidor com downloads reais, espera o "Done", manda stop e sai com 0 (ok) ou 1 (falhou).
+     */
+    void rodarAutoteste() {
+        String[] a = AUTOTESTE.split(":", -1);
+        int t = Arrays.asList(TIPOS).indexOf(a[0]);
+        if (t < 0) {
+            System.out.println("AUTOTESTE: tipo desconhecido " + a[0]);
+            System.exit(2);
+        }
+        String ver = a.length > 1 ? a[1] : "";
+        String car = a.length > 2 ? a[2] : "";
+        boolean bed = a.length > 3 && a[3].equals("bedrock");
+        File base = new File(System.getProperty("user.dir"), "teste-servidores");
+        File mods = new File(base, "mods-vazio");
+        mods.mkdirs();
+        new Thread(() -> {
+            long fim = System.currentTimeMillis() + 60_000;
+            while (System.currentTimeMillis() < fim) {
+                synchronized (versoes) {
+                    if (versoes.containsKey(ver)) break;
+                }
+                dormir(500);
+            }
+            try {
+                SwingUtilities.invokeAndWait(() -> {
+                    versaoBox.getEditor().setItem(ver);
+                    tipoBox.setSelectedIndex(t);
+                    forgeField.setText(car);
+                    modsField.setText(mods.getAbsolutePath());
+                    pastaField.setText(base.getAbsolutePath());
+                    javaField.setText("");
+                    ramSpin.setValue(2048);
+                    tunelChk.setSelected(false);
+                    bedrockChk.setSelected(bed);
+                });
+                SwingUtilities.invokeLater(this::iniciar);
+                dormir(3000);
+            } catch (Exception e) {
+                System.out.println("AUTOTESTE: falha ao iniciar: " + e);
+                System.exit(1);
+            }
+            long limite = System.currentTimeMillis() + 25 * 60_000L;
+            boolean viuProcesso = false;
+            while (System.currentTimeMillis() < limite) {
+                Process p = servidor;
+                if (p != null) viuProcesso = true;
+                if (online && p != null) {
+                    System.out.println("AUTOTESTE: OK, servidor " + AUTOTESTE + " ficou online em "
+                            + (System.currentTimeMillis() - inicioMs) / 1000 + " s");
+                    dormir(3000);
+                    enviar("stop");
+                    try {
+                        if (!p.waitFor(120, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
+                    } catch (InterruptedException ignored) {
+                    }
+                    System.exit(0);
+                }
+                if (p == null && !rodandoUi()) {
+                    System.out.println("AUTOTESTE: FALHOU, o servidor " + AUTOTESTE + (viuProcesso ? " caiu antes de ficar online"
+                            : " nem chegou a iniciar") + " (status: " + statusLabel.getText() + ")");
+                    System.exit(1);
+                }
+                if (p != null && !p.isAlive()) {
+                    dormir(1500);
+                    if (!online) {
+                        System.out.println("AUTOTESTE: FALHOU, o servidor " + AUTOTESTE + " fechou com código " + p.exitValue());
+                        System.exit(1);
+                    }
+                }
+                dormir(1000);
+            }
+            System.out.println("AUTOTESTE: FALHOU, passou do tempo limite");
+            System.exit(1);
+        }, "autoteste").start();
+    }
+
+    private boolean rodandoUi() {
+        return !iniciarBtn.isEnabled();
+    }
+
+    private static void dormir(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException ignored) {
+        }
+    }
+
     // ================================================================== Visual 2.8
 
     private final JLabel destaqueEndereco = new JLabel("Servidor parado");
@@ -8556,6 +8716,10 @@ public class MineServer extends JFrame {
                 splash.quandoTerminar(() -> {
                     app.setVisible(true);
                     app.toFront();
+                    if (AUTOTESTE != null) {
+                        app.rodarAutoteste();
+                        return;
+                    }
                     SwingUtilities.invokeLater(() -> app.abrirSeletor(true));
                     javax.swing.Timer at = new javax.swing.Timer(6000, ev -> app.procurarAtualizacao(false));
                     at.setRepeats(false);
