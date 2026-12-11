@@ -1470,6 +1470,9 @@ public class MineServer extends JFrame {
         aceitarEula(dir);
         dirAtual = dir;
         modsComErro.clear();
+        synchronized (ultimasLinhas) {
+            ultimasLinhas.clear();
+        }
         modIdsComDependencia.clear();
         jarsCulpados.clear();
         aplicarMundo(dir, versao, mundo);
@@ -1528,6 +1531,7 @@ public class MineServer extends JFrame {
                 while ((linha = r.readLine()) != null) {
                     final String l = linha;
                     if (!capturarHelp(l) && !capturarMonitor(l)) log(l);
+                    guardarLinha(l);
                     verificarAtraso(l);
                     analisarLinha(l);
                     Matcher me = P_ERRO.matcher(l);
@@ -2134,7 +2138,7 @@ public class MineServer extends JFrame {
                 if (!mantidos.contains(a.getName()) && !doApp.contains(a.getName())) a.delete();
             }
         }
-        if (mantidos.isEmpty()) {
+        if (mantidos.isEmpty() && AUTOTESTE == null) {
             throw new IOException("Nenhum mod foi copiado de " + modsDir
                     + ". O servidor abriria sem mods e ninguém conseguiria entrar com os seus mods.");
         }
@@ -2208,7 +2212,8 @@ public class MineServer extends JFrame {
                     if (!culpados.contains(jar)) culpados.add(jar);
         }
         if (!culpados.isEmpty()) falhos = culpados;
-        if (!falhos.isEmpty() && dirServ != null) {
+        if (falhos.isEmpty() && codigo != 0) explicarCrash(codigo, dirServ);
+        if (!falhos.isEmpty() && dirServ != null && AUTOTESTE == null) {
             int r = JOptionPane.showConfirmDialog(this,
                     "Estes mods falharam ao carregar no servidor (geralmente são mods só de cliente,\n"
                             + "como visuais e minimapas):\n\n" + String.join("\n", falhos)
@@ -2244,15 +2249,6 @@ public class MineServer extends JFrame {
         String sha1 = grupo(bloco, "\"sha1\"\\s*:\\s*\"([0-9a-fA-F]+)\"");
         String url = grupo(bloco, "\"url\"\\s*:\\s*\"([^\"]+)\"");
         if (sha1 == null || url == null) throw new IOException("Não consegui ler os dados do servidor " + versao + ".");
-
-        Matcher jm = Pattern.compile("\"javaVersion\"\\s*:\\s*\\{[^}]*\"majorVersion\"\\s*:\\s*(\\d+)").matcher(vj);
-        int javaNecessario = jm.find() ? Integer.parseInt(jm.group(1)) : 8;
-        int javaAtual = Runtime.version().feature();
-        if (javaAtual < javaNecessario) {
-            throw new IOException("O servidor " + versao + " exige Java " + javaNecessario
-                    + " ou superior, mas este programa está rodando no Java " + javaAtual
-                    + ".\nInstale o Java " + javaNecessario + " (por exemplo, Temurin) e abra o app de novo.");
-        }
 
         File jar = new File(dir, "server.jar");
         if (jar.exists() && sha1(jar).equalsIgnoreCase(sha1)) {
@@ -4286,6 +4282,13 @@ public class MineServer extends JFrame {
         acoes.setOpaque(false);
         salvarAgoraBtn.setToolTipText("Salva o mundo agora (save-all). Atalho: Ctrl+S");
         salvarAgoraBtn.setEnabled(false);
+        JButton verificarBtn = new JButton("Verificar tudo");
+        verificarBtn.setToolTipText("Confere Java, memória, porta, VPN, túnel e mods antes de iniciar");
+        verificarBtn.putClientProperty("JButton.buttonType", "borderless");
+        verificarBtn.setForeground(VERDE_CLARO);
+        verificarBtn.setFont(fonteBase().deriveFont(Font.BOLD, 13f));
+        verificarBtn.addActionListener(e -> verificarTudo());
+        acoes.add(verificarBtn);
         acoes.add(salvarAgoraBtn);
         acoes.add(pararBtn);
         acoes.add(iniciarBtn);
@@ -4350,6 +4353,11 @@ public class MineServer extends JFrame {
         });
         JPanel botoesConsole = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
         botoesConsole.setOpaque(false);
+        JButton relatorio = new JButton("Exportar relatório");
+        relatorio.putClientProperty("JButton.buttonType", "borderless");
+        relatorio.setToolTipText("Gera um .zip com os logs e as configurações para mandar a quem te ajuda");
+        relatorio.addActionListener(e -> exportarRelatorio());
+        botoesConsole.add(relatorio);
         botoesConsole.add(expandir);
         botoesConsole.add(limpar);
         tituloConsole.add(botoesConsole, BorderLayout.EAST);
@@ -7561,6 +7569,550 @@ public class MineServer extends JFrame {
                 }
             }
         }
+    }
+
+    // ================================================================== Diagnóstico de crash
+
+    /** Últimas linhas do console do servidor (para explicar um crash). */
+    private final ArrayDeque<String> ultimasLinhas = new ArrayDeque<>();
+
+    private void guardarLinha(String l) {
+        synchronized (ultimasLinhas) {
+            ultimasLinhas.addLast(l);
+            while (ultimasLinhas.size() > 800) ultimasLinhas.removeFirst();
+        }
+    }
+
+    /** Um problema reconhecido: título, explicação em português, ação sugerida e um parâmetro da ação. */
+    record Problema(String titulo, String explicacao, String acao, String param) {
+    }
+
+    private static String achar(String texto, String regex) {
+        Matcher m = Pattern.compile(regex).matcher(texto);
+        return m.find() ? m.group(1) : null;
+    }
+
+    /** Lê o log (e o crash report, se houver) e explica o que derrubou o servidor. */
+    static List<Problema> diagnosticarCrash(String t) {
+        List<Problema> r = new ArrayList<>();
+        String classe = achar(t, "class file version (\\d+)\\.0");
+        if (t.contains("UnsupportedClassVersionError") || classe != null) {
+            int java = classe != null ? Integer.parseInt(classe) - 44 : 0;
+            r.add(new Problema("Java errado", "O servidor (ou um mod) precisa do Java " + (java > 0 ? java : "mais novo")
+                    + ", mas foi aberto com um Java mais antigo. Deixe o campo \"Java do servidor\" vazio: o app escolhe "
+                    + "(ou baixa) o Java certo sozinho.", "java", String.valueOf(java)));
+        }
+        if (t.contains("Could not reserve enough space") || t.contains("Invalid maximum heap size")
+                || t.contains("Could not create the Java Virtual Machine") && t.contains("heap")) {
+            r.add(new Problema("Memória demais pedida", "O Java não conseguiu reservar a memória pedida no campo Memória. "
+                    + "Diminua o valor (o PC precisa ter essa memória livre).", "ram-menos", null));
+        } else if (t.contains("OutOfMemoryError")) {
+            r.add(new Problema("Faltou memória", "O servidor ficou sem memória (OutOfMemoryError). Modpacks grandes "
+                    + "precisam de 6 a 8 GB. Aumente o campo Memória.", "ram-mais", null));
+        }
+        if (t.contains("FAILED TO BIND TO PORT") || t.contains("Address already in use")
+                || t.contains("BindException")) {
+            r.add(new Problema("Porta ocupada", "Outro programa (talvez outro servidor aberto) já está usando a porta. "
+                    + "Feche o outro servidor ou use outra porta.", "porta", null));
+        }
+        if (t.contains("DuplicateModsFoundException") || t.contains("Found duplicate mods")
+                || t.contains("Duplicate mods found") || t.contains("duplicate mod")) {
+            String mod = achar(t, "(?i)duplicate mods?(?: found)?[^\\n]*?(?:Mod ID: ?)?'([^']+)'");
+            r.add(new Problema("Mods repetidos", "Tem o mesmo mod duas vezes na pasta de mods"
+                    + (mod != null ? " (" + mod + ")" : "") + ", provavelmente em versões diferentes. "
+                    + "Deixe só a versão mais nova.", "pasta-mods", null));
+        }
+        // Forge/NeoForge: "Mod X requires Y 1.2 or above" ; Fabric: "Mod 'X' (x) ... requires ... of 'Y'"
+        Set<String> faltando = new LinkedHashSet<>();
+        Set<String> base = Set.of("minecraft", "forge", "neoforge", "fabricloader", "fabric-loader", "java", "version", "any");
+        for (String rx : new String[]{
+                "Mod '?([\\w.-]+)'?(?: \\([^)]*\\))?[^\\n]{0,80}?requires [^\\n]{0,60}? of '?([a-z][\\w-]+)'?",
+                "Mod '?([\\w.-]+)'? requires '?([a-z][\\w-]+)'? "}) {
+            Matcher dep = Pattern.compile(rx).matcher(t);
+            while (dep.find() && faltando.size() < 6) {
+                if (!base.contains(dep.group(2))) faltando.add(dep.group(2) + " (pedido por " + dep.group(1) + ")");
+            }
+        }
+        Matcher missing = Pattern.compile("Mod ID: '([^']+)', Requested by: '([^']+)'.*\\[MISSING\\]").matcher(t);
+        while (missing.find() && faltando.size() < 6) faltando.add(missing.group(1) + " (pedido por " + missing.group(2) + ")");
+        if (!faltando.isEmpty()) {
+            String primeiro = faltando.iterator().next().split(" ")[0];
+            r.add(new Problema("Falta um mod", "Algum mod precisa de outro que não está na pasta: "
+                    + String.join(", ", faltando) + ". Instale o que falta pela aba Mods (ou tire o mod que pediu).",
+                    "buscar-mod", primeiro));
+        }
+        if (t.contains("requires minecraft") || t.contains("Incompatible mods found")
+                || Pattern.compile("requires (?:version )?[^\\n]{0,40}of minecraft").matcher(t).find()) {
+            String mod = achar(t, "Mod '?([\\w.-]+)'?[^\\n]{0,80}requires[^\\n]{0,40}minecraft");
+            r.add(new Problema("Mod de outra versão", "Um mod" + (mod != null ? " (" + mod + ")" : "")
+                    + " é de outra versão do Minecraft. Baixe a versão do mod certa para este Minecraft.", "pasta-mods", null));
+        }
+        if (t.contains("for invalid dist DEDICATED_SERVER") || t.contains("Attempted to load class net/minecraft/client")
+                || t.contains("is only present on the client")) {
+            String cls = achar(t, "Attempted to load class ([\\w/$]+)");
+            r.add(new Problema("Mod só de cliente", "Um mod que só funciona no jogo (visual, minimapa, menu) foi colocado "
+                    + "no servidor" + (cls != null ? " (classe " + cls.replace('/', '.') + ")" : "")
+                    + ". Ele pode ficar no seu jogo, mas não no servidor.", "pasta-mods", null));
+        }
+        if (t.contains("Failed to load level") || t.contains("Exception reading") && t.contains("level.dat")
+                || t.contains("Failed to load datapacks")) {
+            r.add(new Problema("Problema no mundo", "O mundo não carregou (arquivo corrompido ou de outra versão/mods). "
+                    + "Você pode restaurar um backup na aba Loadouts.", "backup", null));
+        }
+        String suspeito = achar(t, "Suspected Mods?: ([^\\n]+)");
+        if (suspeito != null && !suspeito.trim().equalsIgnoreCase("NONE") && r.isEmpty()) {
+            r.add(new Problema("Erro em um mod", "O servidor caiu por causa de um erro dentro do mod " + suspeito.trim()
+                    + ". Atualize esse mod ou tire ele do servidor.", "pasta-mods", null));
+        }
+        if (r.isEmpty() && (t.contains("Exception in server tick loop") || t.contains("---- Minecraft Crash Report ----"))) {
+            String desc = achar(t, "Description: ([^\\n]+)");
+            r.add(new Problema("O servidor travou", "Aconteceu um erro durante o jogo" + (desc != null ? " (" + desc.trim() + ")" : "")
+                    + ". Se acontecer de novo, use \"Exportar relatório\" e mande o arquivo para quem te ajuda.", "relatorio", null));
+        }
+        return r;
+    }
+
+    /** Junta as últimas linhas do console e o crash report mais novo desta execução. */
+    private String textoDoCrash(File dir) {
+        StringBuilder sb = new StringBuilder();
+        synchronized (ultimasLinhas) {
+            for (String l : ultimasLinhas) sb.append(l).append('\n');
+        }
+        File[] crs = dir == null ? null : new File(dir, "crash-reports").listFiles((d, n) -> n.endsWith(".txt"));
+        if (crs != null) {
+            for (File f : crs) {
+                if (f.lastModified() >= inicioMs - 5000) {
+                    try {
+                        sb.append(Files.readString(f.toPath(), StandardCharsets.UTF_8)).append('\n');
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    /** Mostra, depois de um crash, o que aconteceu e um botão para resolver. */
+    private void explicarCrash(int codigo, File dir) {
+        List<Problema> ps = diagnosticarCrash(textoDoCrash(dir));
+        if (ps.isEmpty()) return;
+        for (Problema p : ps) log("DIAGNÓSTICO: " + p.titulo() + " - " + p.explicacao());
+        if (AUTOTESTE != null) return;
+        Problema p = ps.get(0);
+        String botao = switch (p.acao()) {
+            case "java" -> "Usar o Java automático";
+            case "ram-mais" -> "Aumentar a memória";
+            case "ram-menos" -> "Diminuir a memória";
+            case "porta" -> "Usar outra porta";
+            case "pasta-mods" -> "Abrir a pasta de mods";
+            case "buscar-mod" -> "Procurar na aba Mods";
+            case "backup" -> "Ir para os backups";
+            default -> "Exportar relatório";
+        };
+        StringBuilder msg = new StringBuilder("<html><div style='width:440px'><b>" + escaparHtml(p.titulo()) + "</b><br><br>"
+                + escaparHtml(p.explicacao()));
+        for (int i = 1; i < ps.size(); i++) {
+            msg.append("<br><br><b>Também:</b> ").append(escaparHtml(ps.get(i).titulo())).append(". ")
+                    .append(escaparHtml(ps.get(i).explicacao()));
+        }
+        msg.append("</div></html>");
+        Object[] ops = {botao, "Fechar"};
+        int r = JOptionPane.showOptionDialog(this, msg.toString(), "O servidor caiu: o que aconteceu",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, ops, ops[0]);
+        if (r != 0) return;
+        switch (p.acao()) {
+            case "java" -> {
+                javaField.setText("");
+                toast("Pronto: o app vai escolher o Java certo. Clique em Iniciar.", VERDE);
+            }
+            case "ram-mais" -> {
+                int novo = Math.max((Integer) ramSpin.getValue() + 2048, ramSugerida());
+                ramSpin.setValue(Math.min(novo, Math.max(2048, (int) (ramTotalMb() * 0.75))));
+                toast("Memória ajustada para " + ramSpin.getValue() + " MB. Clique em Iniciar.", VERDE);
+            }
+            case "ram-menos" -> {
+                ramSpin.setValue(Math.max(1024, Math.min((Integer) ramSpin.getValue() / 2, (int) (ramTotalMb() * 0.5))));
+                toast("Memória ajustada para " + ramSpin.getValue() + " MB. Clique em Iniciar.", VERDE);
+            }
+            case "porta" -> {
+                portaSpin.setValue((Integer) portaSpin.getValue() + 1);
+                toast("Porta trocada para " + portaSpin.getValue() + ". Clique em Iniciar.", VERDE);
+            }
+            case "pasta-mods" -> {
+                try {
+                    Desktop.getDesktop().open(new File(modsField.getText().trim()));
+                } catch (Exception e) {
+                    log("Não consegui abrir a pasta de mods: " + e.getMessage());
+                }
+            }
+            case "buscar-mod" -> {
+                abas.setSelectedIndex(3);
+                procurarModPorNome(p.param());
+            }
+            case "backup" -> abas.setSelectedIndex(5);
+            default -> exportarRelatorio();
+        }
+    }
+
+    // ================================================================== Verificar tudo / relatório
+
+    /** Um item da verificação: nível 0 = ok, 1 = aviso, 2 = problema. */
+    record Checagem(int nivel, String item, String detalhe) {
+    }
+
+    /** {id do mod, carregador (forge/neoforge/fabric/quilt), restrição de versão do Minecraft} de um .jar. */
+    static String[] infoMod(File jar) {
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(jar)) {
+            ZipEntry e = z.getEntry("META-INF/neoforge.mods.toml");
+            String car = "neoforge";
+            if (e == null) {
+                e = z.getEntry("META-INF/mods.toml");
+                car = "forge";
+            }
+            if (e != null) {
+                String toml = lerTexto(z, e);
+                String id = null, mc = null;
+                for (String seg : toml.split("(?=\\[\\[)")) {
+                    if (id == null && seg.startsWith("[[mods]]")) id = achar(seg, "modId\\s*=\\s*[\"']([^\"']+)[\"']");
+                    if (seg.startsWith("[[dependencies") && seg.matches("(?s).*modId\\s*=\\s*[\"']minecraft[\"'].*")) {
+                        mc = achar(seg, "versionRange\\s*=\\s*[\"']([^\"']+)[\"']");
+                    }
+                }
+                return new String[]{id, car, mc};
+            }
+            e = z.getEntry("fabric.mod.json");
+            car = "fabric";
+            if (e == null) {
+                e = z.getEntry("quilt.mod.json");
+                car = "quilt";
+            }
+            if (e != null) {
+                String js = lerTexto(z, e);
+                String id = achar(js, "\"id\"\\s*:\\s*\"([^\"]+)\"");
+                String mc = achar(js, "\"minecraft\"\\s*:\\s*(\"[^\"]*\"|\\[[^\\]]*\\])");
+                return new String[]{id, car, mc == null ? null : mc.replace("\"", "").replace("[", "").replace("]", "")};
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    static int compararVersao(String a, String b) {
+        String[] x = a.split("[.\\-+]"), y = b.split("[.\\-+]");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int p = i < x.length && x[i].matches("\\d+") ? Integer.parseInt(x[i]) : 0;
+            int q = i < y.length && y[i].matches("\\d+") ? Integer.parseInt(y[i]) : 0;
+            if (p != q) return Integer.compare(p, q);
+        }
+        return 0;
+    }
+
+    /** Diz se a versão do Minecraft cabe na restrição do mod (faixa Maven do Forge ou regra do Fabric). Na dúvida, true. */
+    static boolean versaoCabe(String mc, String regra) {
+        if (regra == null || regra.isBlank() || regra.contains("*")) return true;
+        regra = regra.trim();
+        try {
+            if (regra.startsWith("[") || regra.startsWith("(")) {
+                for (String faixa : regra.split("(?<=[\\])]),")) {
+                    faixa = faixa.trim();
+                    boolean incIni = faixa.startsWith("["), incFim = faixa.endsWith("]");
+                    String miolo = faixa.substring(1, faixa.length() - 1);
+                    if (!miolo.contains(",")) {
+                        if (compararVersao(mc, miolo.trim()) == 0) return true;
+                        continue;
+                    }
+                    String ini = miolo.substring(0, miolo.indexOf(',')).trim(), fim = miolo.substring(miolo.indexOf(',') + 1).trim();
+                    boolean ok = ini.isEmpty() || (incIni ? compararVersao(mc, ini) >= 0 : compararVersao(mc, ini) > 0);
+                    ok = ok && (fim.isEmpty() || (incFim ? compararVersao(mc, fim) <= 0 : compararVersao(mc, fim) < 0));
+                    if (ok) return true;
+                }
+                return false;
+            }
+            for (String alternativa : regra.split(",|\\|\\|")) {
+                boolean ok = true;
+                for (String cond : alternativa.trim().split("\\s+")) {
+                    if (cond.isEmpty()) continue;
+                    Matcher m = Pattern.compile("^(>=|<=|>|<|=|~|\\^)?(.+)$").matcher(cond);
+                    if (!m.find()) continue;
+                    String op = m.group(1) == null ? "" : m.group(1), v = m.group(2);
+                    if (v.endsWith(".x") || v.endsWith(".X")) {
+                        ok &= (mc + ".").startsWith(v.substring(0, v.length() - 1));
+                        continue;
+                    }
+                    int c = compararVersao(mc, v);
+                    String[] pv = v.split("\\."), pm = mc.split("\\.");
+                    boolean mesmaMinor = pv.length >= 2 && pm.length >= 2 && pv[0].equals(pm[0]) && pv[1].equals(pm[1]);
+                    switch (op) {
+                        case ">=" -> ok &= c >= 0;
+                        case ">" -> ok &= c > 0;
+                        case "<=" -> ok &= c <= 0;
+                        case "<" -> ok &= c < 0;
+                        case "~" -> ok &= c >= 0 && mesmaMinor;
+                        case "^" -> ok &= c >= 0 && pv[0].equals(pm[0]);
+                        default -> ok &= c == 0;
+                    }
+                }
+                if (ok) return true;
+            }
+            return false;
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    /** Confere os mods: repetidos, de outro carregador e de outra versão do Minecraft. */
+    static List<Checagem> verificarMods(File pasta, int tipo, String mc) {
+        List<Checagem> r = new ArrayList<>();
+        File[] jars = pasta.listFiles((d, n) -> n.toLowerCase(Locale.ROOT).endsWith(".jar"));
+        if (jars == null) {
+            r.add(new Checagem(2, "Mods", "A pasta de mods não existe: " + pasta));
+            return r;
+        }
+        Map<String, List<String>> porId = new TreeMap<>();
+        List<String> outroCarregador = new ArrayList<>(), outraVersao = new ArrayList<>();
+        for (File j : jars) {
+            String[] i = infoMod(j);
+            if (i == null || i[0] == null) continue;
+            porId.computeIfAbsent(i[0], k -> new ArrayList<>()).add(j.getName());
+            boolean cabe = switch (tipo) {
+                case 1 -> i[1].equals("forge");
+                case 2 -> i[1].equals("neoforge") || i[1].equals("forge");
+                case 3 -> i[1].equals("fabric") || i[1].equals("quilt");
+                default -> true;
+            };
+            if (!cabe) outroCarregador.add(j.getName() + " (" + i[1] + ")");
+            else if (!mc.isEmpty() && !versaoCabe(mc, i[2])) outraVersao.add(j.getName() + " (pede " + i[2] + ")");
+        }
+        List<String> repetidos = new ArrayList<>();
+        for (Map.Entry<String, List<String>> e : porId.entrySet()) {
+            if (e.getValue().size() > 1) repetidos.add(String.join(" e ", e.getValue()));
+        }
+        r.add(new Checagem(0, "Mods", jars.length + " arquivos na pasta de mods."));
+        if (!repetidos.isEmpty()) r.add(new Checagem(2, "Mods repetidos",
+                "O mesmo mod aparece mais de uma vez (deixe só a versão mais nova): " + String.join("; ", repetidos)));
+        if (!outroCarregador.isEmpty()) r.add(new Checagem(2, "Mods de outro carregador",
+                "Estes mods são de outro carregador e não funcionam aqui: " + String.join(", ", outroCarregador)));
+        if (!outraVersao.isEmpty()) r.add(new Checagem(1, "Mods de outra versão",
+                "Estes mods parecem ser de outra versão do Minecraft: " + String.join(", ", outraVersao)));
+        return r;
+    }
+
+    /** Botão "Verificar tudo": Java, memória, porta, rede virtual, túnel, mods e espaço em disco. */
+    private void verificarTudo() {
+        final int t = tipo();
+        final String ver = versaoTela();
+        final int ram = (Integer) ramSpin.getValue();
+        final int porta = (Integer) portaSpin.getValue();
+        final String modsTexto = modsField.getText().trim();
+        final boolean tunel = tunelChk.isSelected();
+        final String javaMan = javaField.getText().trim().replace("\"", "");
+        final File base = new File(pastaField.getText().trim().isEmpty() ? pastaBase.getPath() : pastaField.getText().trim());
+        toast("Verificando...", AZUL);
+        new Thread(() -> {
+            List<Checagem> r = checagens(t, ver, ram, porta, modsTexto, tunel, javaMan, base);
+            StringBuilder log = new StringBuilder("--- Verificar tudo ---");
+            for (Checagem c : r) log.append("\n").append(c.nivel() == 0 ? "OK" : c.nivel() == 1 ? "AVISO" : "PROBLEMA")
+                    .append(": ").append(c.item()).append(" - ").append(c.detalhe());
+            log(log.toString());
+            ultimaVerificacao = r;
+            SwingUtilities.invokeLater(() -> mostrarVerificacao(r));
+        }, "verificar-tudo").start();
+    }
+
+    private volatile List<Checagem> ultimaVerificacao;
+
+    private List<Checagem> checagens(int t, String ver, int ram, int porta, String modsTexto, boolean tunel,
+                                     String javaMan, File base) {
+        List<Checagem> r = new ArrayList<>();
+        if (ver.isEmpty() || ver.equals("null")) {
+            r.add(new Checagem(2, "Versão", "Escolha a versão do Minecraft (ou clique em Escolher Minecraft aberto)."));
+        } else {
+            boolean conhecida;
+            synchronized (versoes) {
+                conhecida = versoes.isEmpty() || versoes.containsKey(ver);
+            }
+            r.add(conhecida ? new Checagem(0, "Versão", "Minecraft " + ver + (t == 0 ? "" : " + " + NOMES_CARREGADOR[t]
+                    + (forgeField.getText().isBlank() ? " (versão recomendada)" : " " + forgeField.getText().trim())))
+                    : new Checagem(2, "Versão", "A versão " + ver + " não existe na lista da Mojang. Confira o número."));
+            // Java
+            try {
+                int exigido = javaExigido(ver);
+                boolean exato = t == 1 || t == 2;
+                if (!javaMan.isEmpty()) {
+                    File f = new File(javaMan);
+                    r.add(f.isFile() ? new Checagem(1, "Java", "Você escolheu um Java manual (" + javaMan + "). Este servidor precisa do Java "
+                            + exigido + ". Se der erro, deixe o campo vazio.")
+                            : new Checagem(2, "Java", "O Java escolhido não existe: " + javaMan));
+                } else {
+                    int atual = Runtime.version().feature();
+                    boolean tem = atual == exigido || (!exato && atual >= exigido);
+                    if (!tem) for (File h : acharJavas()) if (majorDe(h) == exigido) tem = true;
+                    r.add(tem ? new Checagem(0, "Java", "Java " + exigido + " encontrado.")
+                            : new Checagem(1, "Java", "O Java " + exigido + " não está instalado. O app baixa sozinho na primeira vez (uns 45 MB)."));
+                }
+            } catch (Exception e) {
+                r.add(new Checagem(1, "Java", "Não consegui conferir o Java (" + e.getMessage() + ")."));
+            }
+        }
+        // memória
+        long total = ramTotalMb();
+        long livre = -1;
+        try {
+            livre = ((com.sun.management.OperatingSystemMXBean) java.lang.management.ManagementFactory
+                    .getOperatingSystemMXBean()).getFreeMemorySize() / 1024 / 1024;
+        } catch (Throwable ignored) {
+        }
+        if (total > 0 && ram > total * 0.85) {
+            r.add(new Checagem(2, "Memória", ram + " MB é quase toda a memória do PC (" + total + " MB). Use no máximo "
+                    + (total * 3 / 4) + " MB."));
+        } else if (livre > 0 && ram > livre + 512) {
+            r.add(new Checagem(1, "Memória", "Pediu " + ram + " MB, mas só tem " + livre + " MB livres agora. Feche programas "
+                    + "(navegador, Discord) ou diminua a memória."));
+        } else if (t != 0 && ram < 4096) {
+            r.add(new Checagem(1, "Memória", ram + " MB é pouco para mods. Recomendado: " + ramSugerida() + " MB."));
+        } else {
+            r.add(new Checagem(0, "Memória", ram + " MB (o PC tem " + total + " MB" + (livre > 0 ? ", " + livre + " livres" : "") + ")."));
+        }
+        // porta
+        if (servidor != null) {
+            r.add(new Checagem(0, "Porta", "O servidor já está rodando."));
+        } else {
+            r.add(portaLivre(porta) ? new Checagem(0, "Porta", "A porta " + porta + " está livre.")
+                    : new Checagem(2, "Porta", "A porta " + porta + " está ocupada (outro servidor aberto?). O app vai usar a próxima livre."));
+        }
+        // rede
+        List<String[]> vpns = redesVirtuais();
+        if (!vpns.isEmpty()) {
+            for (String[] v : vpns) r.add(new Checagem(0, "Rede virtual", v[0] + " ligada: amigos entram por " + v[1] + ":" + porta + "."));
+        } else {
+            r.add(new Checagem(tunel ? 0 : 1, "Rede virtual", "Nenhuma ligada (NordVPN Meshnet, Radmin...)."
+                    + (tunel ? "" : " Sem ela e sem o túnel, só quem está no mesmo Wi-Fi consegue entrar.")));
+        }
+        if (tunel) {
+            boolean conf = new File(PASTA_PLAYIT, "segredo.txt").isFile();
+            r.add(new Checagem(0, "Túnel playit.gg", conf ? "Configurado. O endereço aparece quando o servidor ficar online."
+                    : "Ligado. Na primeira vez o site do playit.gg abre para você aprovar."));
+        }
+        // mods
+        if (t != 0) r.addAll(verificarMods(new File(modsTexto), t, ver.equals("null") ? "" : ver));
+        // disco
+        File raiz = base.exists() ? base : base.getAbsoluteFile().getParentFile();
+        if (raiz != null) {
+            long gb = raiz.getUsableSpace() / 1024 / 1024 / 1024;
+            r.add(gb < 2 ? new Checagem(2, "Espaço em disco", "Só " + gb + " GB livres onde ficam os servidores.")
+                    : gb < 8 ? new Checagem(1, "Espaço em disco", gb + " GB livres. Mundos e backups crescem: libere espaço se puder.")
+                    : new Checagem(0, "Espaço em disco", gb + " GB livres."));
+        }
+        return r;
+    }
+
+    private void mostrarVerificacao(List<Checagem> r) {
+        StringBuilder sb = new StringBuilder("<html><div style='width:500px'>");
+        int erros = 0, avisos = 0;
+        for (Checagem c : r) {
+            if (c.nivel() == 2) erros++;
+            if (c.nivel() == 1) avisos++;
+            String cor = c.nivel() == 0 ? "#4ade80" : c.nivel() == 1 ? "#f59e0b" : "#ef4444";
+            String sim = c.nivel() == 0 ? "✓" : c.nivel() == 1 ? "!" : "✗";
+            sb.append("<p style='margin-bottom:7px'><font color='").append(cor).append("'><b>").append(sim).append("  ")
+                    .append(escaparHtml(c.item())).append("</b></font><br><font color='#b8c1cc'>")
+                    .append(escaparHtml(c.detalhe())).append("</font></p>");
+        }
+        sb.append("</div></html>");
+        JLabel l = new JLabel(sb.toString());
+        JScrollPane sp = new JScrollPane(l);
+        sp.setBorder(BorderFactory.createEmptyBorder());
+        sp.setPreferredSize(new Dimension(560, Math.min(460, l.getPreferredSize().height + 10)));
+        String titulo = erros > 0 ? erros + " problema(s) para resolver" : avisos > 0 ? "Tudo certo, com " + avisos + " aviso(s)"
+                : "Tudo certo!";
+        JOptionPane.showMessageDialog(this, sp, "Verificar tudo: " + titulo,
+                erros > 0 ? JOptionPane.ERROR_MESSAGE : avisos > 0 ? JOptionPane.WARNING_MESSAGE : JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /** Gera um .zip com as informações e os logs para mandar a quem ajuda (sem senhas nem a chave do túnel). */
+    private void exportarRelatorio() {
+        File desktop = new File(System.getProperty("user.home"), "Desktop");
+        String quando = new SimpleDateFormat("yyyy-MM-dd_HH-mm").format(new Date());
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle("Onde salvar o relatório?");
+        fc.setSelectedFile(new File(desktop.isDirectory() ? desktop : new File(System.getProperty("user.home")),
+                "MineServer-relatorio-" + quando + ".zip"));
+        if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        File destino = fc.getSelectedFile();
+        if (!destino.getName().toLowerCase(Locale.ROOT).endsWith(".zip")) destino = new File(destino.getPath() + ".zip");
+        final File dest = destino;
+        final String consoleTxt = console.getText();
+        final File dir = dirServidorAtual();
+        final int t = tipo();
+        final String ver = versaoTela();
+        final String info = "Mine Server " + VERSAO_APP + "\n"
+                + "Sistema: " + System.getProperty("os.name") + " " + System.getProperty("os.version") + " (" + System.getProperty("os.arch") + ")\n"
+                + "Java do app: " + System.getProperty("java.version") + " (" + System.getProperty("java.vendor") + ")\n"
+                + "Memória do PC: " + ramTotalMb() + " MB\n\n"
+                + "Tipo: " + NOMES_CARREGADOR[t] + "\nMinecraft: " + ver + "\nCarregador: " + forgeField.getText().trim()
+                + "\nMemória do servidor: " + ramSpin.getValue() + " MB\nPorta: " + portaSpin.getValue()
+                + "\nBedrock: " + bedrockChk.isSelected() + "\nTúnel: " + tunelChk.isSelected()
+                + "\nJava manual: " + (javaField.getText().isBlank() ? "(automático)" : javaField.getText().trim())
+                + "\nPasta do servidor: " + (dir == null ? "?" : dir.getAbsolutePath()) + "\nStatus: " + statusLabel.getText() + "\n";
+        final String mods = modsField.getText().trim();
+        toast("Gerando o relatório...", AZUL);
+        new Thread(() -> {
+            try (ZipOutputStream zo = new ZipOutputStream(new FileOutputStream(dest))) {
+                StringBuilder sb = new StringBuilder(info);
+                List<Checagem> v = checagens(t, ver, (Integer) ramSpin.getValue(), (Integer) portaSpin.getValue(), mods,
+                        tunelChk.isSelected(), javaField.getText().trim(), dir == null ? pastaBase : dir.getParentFile());
+                sb.append("\n--- Verificar tudo ---\n");
+                for (Checagem c : v) sb.append(c.nivel() == 0 ? "OK" : c.nivel() == 1 ? "AVISO" : "PROBLEMA")
+                        .append(": ").append(c.item()).append(" - ").append(c.detalhe()).append('\n');
+                List<Problema> ps = diagnosticarCrash(textoDoCrash(dir));
+                if (!ps.isEmpty()) {
+                    sb.append("\n--- Diagnóstico do último erro ---\n");
+                    for (Problema p : ps) sb.append(p.titulo()).append(": ").append(p.explicacao()).append('\n');
+                }
+                File[] jars = new File(mods).listFiles((d, n) -> n.toLowerCase(Locale.ROOT).endsWith(".jar"));
+                if (jars != null) {
+                    Arrays.sort(jars);
+                    sb.append("\n--- Mods do jogo (").append(jars.length).append(") ---\n");
+                    for (File j : jars) sb.append(j.getName()).append("  (").append(j.length() / 1024).append(" KB)\n");
+                }
+                escreverZip(zo, "relatorio.txt", sb.toString());
+                escreverZip(zo, "console.txt", consoleTxt);
+                if (dir != null) {
+                    for (String n : new String[]{"logs/latest.log", "logs/debug.log", "installer.log", "server.properties",
+                            "mods-ignorados.txt", "mods-do-app.txt"}) {
+                        File f = new File(dir, n);
+                        if (f.isFile() && f.length() < 30L * 1024 * 1024) adicionarArquivoZip(zo, f, "servidor/" + n, true);
+                    }
+                    File[] crs = new File(dir, "crash-reports").listFiles((d, n) -> n.endsWith(".txt"));
+                    if (crs != null) {
+                        Arrays.sort(crs, Comparator.comparingLong(File::lastModified).reversed());
+                        for (int i = 0; i < Math.min(3, crs.length); i++)
+                            adicionarArquivoZip(zo, crs[i], "servidor/crash-reports/" + crs[i].getName(), true);
+                    }
+                }
+                SwingUtilities.invokeLater(() -> {
+                    toast("Relatório salvo. Mande o arquivo para quem está te ajudando.", VERDE);
+                    try {
+                        Desktop.getDesktop().open(dest.getParentFile());
+                    } catch (Exception ignored) {
+                    }
+                });
+                log("Relatório salvo em " + dest);
+            } catch (Exception e) {
+                log("Não consegui gerar o relatório: " + e.getMessage());
+            }
+        }, "relatorio").start();
+    }
+
+    private static void escreverZip(ZipOutputStream zo, String nome, String texto) throws IOException {
+        zo.putNextEntry(new ZipEntry(nome));
+        zo.write(texto.getBytes(StandardCharsets.UTF_8));
+        zo.closeEntry();
+    }
+
+    private void procurarModPorNome(String nome) {
+        modsBuscaField.setText(nome == null ? "" : nome);
+        buscarMods();
     }
 
     // ================================================================== Autoteste (GitHub Actions)

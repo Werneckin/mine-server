@@ -34,7 +34,7 @@ jobs:
       - name: Montar e ligar o servidor
         shell: bash
         run: |
-          java "-Dmineserver.autoteste=${{ matrix.caso }}" -cp build MineServer
+          java -Dstdout.encoding=UTF-8 "-Dmineserver.autoteste=${{ matrix.caso }}" -cp build MineServer
       - name: Guardar os logs
         if: always()
         uses: actions/upload-artifact@v4
