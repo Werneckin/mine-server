@@ -1,6 +1,8 @@
-# Mine Server
+# Fogueira 🔥
 
-Launcher para abrir seu servidor de Minecraft (Vanilla, Forge, NeoForge ou Fabric) com um clique.
+_(antigo Fogueira)_
+
+O servidor da galera: abre seu servidor de Minecraft (Vanilla, Forge, NeoForge ou Fabric) com um clique.
 
 ## Como abrir
 1. Deixe a pasta assim, com tudo junto:
@@ -33,9 +35,10 @@ jar cfm MineServer.jar manifest.txt -C build .
 - **Mods** (aba Mods, versão 2.4): procura mods no Modrinth já filtrando pelo seu carregador e versão do Minecraft e instala com um clique (junto com as dependências) na pasta de mods do loadout. Mostra quais já estão instalados e quais são só do jogo. Também lista os mods da pasta e remove (vão para a pasta mods-removidos). CurseForge não entra porque exige chave própria.
 - **Rede virtual / NordVPN Meshnet** (versão 2.5): em Endereços aparece a linha "Rede virtual (VPN)" com o IP do seu PC no NordVPN Meshnet, Radmin, ZeroTier ou Tailscale. É o endereço que funciona sem abrir porta (o amigo precisa estar na mesma rede virtual). O IP da rede local não se confunde mais com o da VPN, e a linha Internet avisa quando não vai funcionar (CGNAT ou porta fechada).
 - **Atualização automática** (versão 2.5): ao abrir, o app confere se saiu versão nova no GitHub, mostra o que mudou e, com um clique, baixa, troca o MineServer.jar e reabre. Também tem o botão **Procurar atualização** na aba Servidor.
-- **Túnel playit.gg** (versão 2.6): marque "Túnel playit.gg" na aba Servidor. Quando o servidor fica online, o app baixa o playit, liga o túnel e mostra em Endereços um endereço que funciona de qualquer lugar, sem abrir porta e sem VPN (com Bedrock liberado, cria também o endereço Bedrock). Na primeira vez abre o site do playit.gg para criar uma conta grátis e aprovar o Mine Server. Funciona no Windows e no Linux.
+- **Túnel playit.gg** (versão 2.6): marque "Túnel playit.gg" na aba Servidor. Quando o servidor fica online, o app baixa o playit, liga o túnel e mostra em Endereços um endereço que funciona de qualquer lugar, sem abrir porta e sem VPN (com Bedrock liberado, cria também o endereço Bedrock). Na primeira vez abre o site do playit.gg para criar uma conta grátis e aprovar a Fogueira. Funciona no Windows e no Linux.
+- **Novo nome e visual** (versão 2.11): o Mine Server agora se chama **Fogueira**, com ícone de fogueira, tons de brasa e faíscas subindo no topo. O arquivo continua `MineServer.jar`, então atalhos, configurações, loadouts e a atualização automática continuam funcionando.
 - **Opções bloqueadas quando não funcionam** (versão 2.10): Bedrock fica desmarcado e apagado no Forge, no Vanilla antes do 1.20.5 e no NeoForge/Fabric em versões que o Geyser não aceita (com um botão para trocar para a versão que funciona). NeoForge antes do 1.20.1 e Fabric antes do 1.14 mostram o aviso e não deixam iniciar. Diagnóstico de conexão só com o servidor ligado. Com Bedrock em servidor com mods, aparece o aviso de que blocos e itens de mods aparecem errado no Bedrock.
-- **Importar modpack** (versão 2.10, abas Loadouts e Mods): abre um .mrpack do Modrinth (baixa os mods sozinho, sem os só de cliente), um Server Pack (.zip com a pasta mods) ou o .zip exportado do CurseForge. O .zip do CurseForge não traz os mods; se o modpack estiver instalado no app do CurseForge, o Mine Server usa os mods de lá.
+- **Importar modpack** (versão 2.10, abas Loadouts e Mods): abre um .mrpack do Modrinth (baixa os mods sozinho, sem os só de cliente), um Server Pack (.zip com a pasta mods) ou o .zip exportado do CurseForge. O .zip do CurseForge não traz os mods; se o modpack estiver instalado no app do CurseForge, a Fogueira usa os mods de lá.
 - **Java automático** (versão 2.9): se o servidor precisa de um Java que você não tem (8, 17 ou 21), o app baixa sozinho (Eclipse Temurin) e guarda em `.servidor-minecraft/java`. Corrigido: Minecraft 1.20.5+ Vanilla não abria quando o app rodava no Java 17.
 - **Verificar tudo** (versão 2.9, botão no topo): confere versão, Java, memória, porta, rede virtual, túnel, mods repetidos, mods de outro carregador ou de outra versão e espaço em disco, e mostra o que está ok e o que precisa resolver.
 - **Diagnóstico de crash** (versão 2.9): quando o servidor cai, o app explica em português o que aconteceu (Java errado, pouca memória, porta ocupada, mod faltando, mod repetido, mod de outra versão, mod só de cliente, mundo com problema) e oferece um botão para resolver.

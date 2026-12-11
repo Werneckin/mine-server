@@ -51,7 +51,7 @@ jobs:
         with:
           tag_name: ${{ steps.versao.outputs.tag }}
           target_commitish: ${{ github.event.workflow_run.head_sha || github.sha }}
-          name: Mine Server ${{ steps.versao.outputs.tag }}
+          name: Fogueira ${{ steps.versao.outputs.tag }}
           body_path: notas/${{ steps.versao.outputs.tag }}.md
           files: |
             MineServer.jar

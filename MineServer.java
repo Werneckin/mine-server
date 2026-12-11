@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Mine Server — launcher de servidor de Minecraft (antigo "Servidor Minecraft Rápido")
+ * Fogueira (antigo Mine Server) — launcher de servidor de Minecraft (antigo "Servidor Minecraft Rápido")
  *
  * - Detecta a versão do Minecraft (Java Edition) que está aberto no computador
  * - Baixa o server.jar oficial da Mojang para essa versão (verificando o SHA-1)
@@ -92,7 +92,7 @@ public class MineServer extends JFrame {
     private final JCheckBox pirataChk = new JCheckBox(
             "Aceitar Minecraft não original (online-mode=false)", true);
     private final JButton detectarBtn = new JButton("Escolher Minecraft aberto...");
-    private final JButton iniciarBtn = new Botao("Iniciar servidor", VERDE, Icone.PLAY);
+    private final JButton iniciarBtn = new Botao("Iniciar servidor", BRASA, Icone.PLAY);
     private final JButton pararBtn = new Botao("Parar", VERMELHO, Icone.PARAR);
     private final JLabel statusLabel = new JLabel("Parado");
     private final JTextField localField = campo();
@@ -107,7 +107,7 @@ public class MineServer extends JFrame {
     // ------------------------------------------------------------------ UI
 
     public MineServer() {
-        super("Mine Server");
+        super("Fogueira");
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new java.awt.event.WindowAdapter() {
             @Override
@@ -189,7 +189,7 @@ public class MineServer extends JFrame {
         bedrockMotivoLbl.setVisible(false);
         opcoes.add(bedrockMotivoLbl);
         bedrockUsarBtn.putClientProperty("JButton.buttonType", "borderless");
-        bedrockUsarBtn.setForeground(VERDE_CLARO);
+        bedrockUsarBtn.setForeground(BRASA_CLARA);
         bedrockUsarBtn.setVisible(false);
         bedrockUsarBtn.setToolTipText("Troca a versão do Minecraft do servidor (os mods precisam ser dessa versão)");
         bedrockUsarBtn.addActionListener(e -> {
@@ -206,7 +206,7 @@ public class MineServer extends JFrame {
         bedrockChk.addActionListener(e -> atualizarCompatibilidade());
         opcoes.add(tunelChk);
         tunelChk.setToolTipText("<html>Cria um endereço público grátis no playit.gg (funciona mesmo com CGNAT, sem mexer no roteador).<br>"
-                + "Na primeira vez abre o site para você criar uma conta grátis e aprovar o Mine Server.<br>"
+                + "Na primeira vez abre o site para você criar uma conta grátis e aprovar a Fogueira.<br>"
                 + "Se o Bedrock estiver liberado, cria também o endereço Bedrock.</html>");
         pirataChk.setToolTipText("<html>Deixa entrar quem usa Minecraft pirata/não original.<br>"
                 + "Qualquer um pode usar qualquer nome, então só passe o endereço para quem você conhece.</html>");
@@ -255,7 +255,7 @@ public class MineServer extends JFrame {
         JPanel botoes = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         botoes.add(abrirPastaBtn);
         JButton atualizarAppBtn = new JButton("Procurar atualização");
-        atualizarAppBtn.setToolTipText("Vê se saiu uma versão nova do Mine Server");
+        atualizarAppBtn.setToolTipText("Vê se saiu uma versão nova da Fogueira");
         atualizarAppBtn.addActionListener(e -> procurarAtualizacao(true));
         botoes.add(atualizarAppBtn);
         c.gridx = 0; c.gridy = 2; c.gridwidth = 3;
@@ -2307,7 +2307,7 @@ public class MineServer extends JFrame {
         log("Baixando o servidor oficial da Mojang...");
         File tmp = new File(dir, "server.jar.part");
         HttpResponse<Path> r = http.send(
-                HttpRequest.newBuilder(URI.create(url)).header("User-Agent", "MineServer/1.0").build(),
+                HttpRequest.newBuilder(URI.create(url)).header("User-Agent", "Fogueira/1.0").build(),
                 HttpResponse.BodyHandlers.ofFile(tmp.toPath()));
         if (r.statusCode() != 200) {
             tmp.delete();
@@ -3137,7 +3137,7 @@ public class MineServer extends JFrame {
                 + "escolha um mapa seu ou crie um mundo novo, e ele fica salvo aqui com a versão, o Forge e os mods.</div></html>");
         vazio.setForeground(COR_SUAVE);
 
-        JButton jogar = new Botao("Jogar", VERDE, Icone.PLAY);
+        JButton jogar = new Botao("Jogar", BRASA, Icone.PLAY);
         JButton novo = new JButton("Novo loadout...");
         JButton carregar = perfilCarregarBtn;
         JButton salvarAlt = perfilSalvarBtn;
@@ -3530,7 +3530,7 @@ public class MineServer extends JFrame {
 
         JButton cancelar = new JButton("Cancelar");
         JButton criar = new JButton("Criar loadout");
-        JButton criarJogar = new Botao("Criar e jogar", VERDE, Icone.PLAY);
+        JButton criarJogar = new Botao("Criar e jogar", BRASA, Icone.PLAY);
         JPanel rod = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         rod.setBackground(COR_CARTAO);
         rod.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, COR_BORDA),
@@ -3661,7 +3661,7 @@ public class MineServer extends JFrame {
             t.add(extra);
             add(t, BorderLayout.CENTER);
             ativo.setFont(fonteBase().deriveFont(Font.BOLD, 11f));
-            ativo.setForeground(VERDE_CLARO);
+            ativo.setForeground(BRASA_CLARA);
             add(ativo, BorderLayout.EAST);
         }
 
@@ -3695,10 +3695,10 @@ public class MineServer extends JFrame {
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setColor(sel ? new Color(0x16301F) : COR_CARTAO);
+            g.setColor(sel ? new Color(0x2E1A0E) : COR_CARTAO);
             g.fillRoundRect(4, 3, getWidth() - 8, getHeight() - 6, 14, 14);
             g.setStroke(new BasicStroke(sel ? 2f : 1f));
-            g.setColor(sel ? VERDE_CLARO : eAtivo ? new Color(0x2F6B45) : COR_BORDA);
+            g.setColor(sel ? BRASA_CLARA : eAtivo ? new Color(0x7C3A12) : COR_BORDA);
             g.drawRoundRect(4, 3, getWidth() - 9, getHeight() - 7, 14, 14);
             g.dispose();
         }
@@ -4245,7 +4245,7 @@ public class MineServer extends JFrame {
 
     private String baixarTexto(String url) throws Exception {
         HttpResponse<String> r = http.send(
-                HttpRequest.newBuilder(URI.create(url)).header("User-Agent", "MineServer/1.0").build(),
+                HttpRequest.newBuilder(URI.create(url)).header("User-Agent", "Fogueira/1.0").build(),
                 HttpResponse.BodyHandlers.ofString());
         if (r.statusCode() != 200) throw new IOException("HTTP " + r.statusCode() + " em " + url);
         return r.body();
@@ -4276,14 +4276,18 @@ public class MineServer extends JFrame {
         return sb.toString();
     }
 
-    // ================================================================== Mine Server: visual
+    // ================================================================== Fogueira: visual
 
-    static final String VERSAO_APP = "2.10";
-    static final Color COR_FUNDO = new Color(0x12161B);
-    static final Color COR_CARTAO = new Color(0x1A2028);
-    static final Color COR_BORDA = new Color(0x2A323D);
-    static final Color COR_TEXTO = new Color(0xE6E9EE);
-    static final Color COR_SUAVE = new Color(0x8B96A5);
+    static final String VERSAO_APP = "2.11";
+    static final Color COR_FUNDO = new Color(0x14110F);
+    static final Color COR_CARTAO = new Color(0x1E1916);
+    static final Color COR_BORDA = new Color(0x342A23);
+    static final Color COR_TEXTO = new Color(0xF2ECE6);
+    static final Color COR_SUAVE = new Color(0xA8998B);
+    /** Cores da marca Fogueira. */
+    static final Color BRASA = new Color(0xF97316);
+    static final Color BRASA_CLARA = new Color(0xFB923C);
+    static final Color CHAMA = new Color(0xFBBF24);
     static final Color VERDE = new Color(0x22C55E);
     static final Color VERDE_CLARO = new Color(0x4ADE80);
     static final Color AZUL = new Color(0x3B82F6);
@@ -4320,10 +4324,10 @@ public class MineServer extends JFrame {
         JLabel logo = new JLabel(new ImageIcon(iconeApp(46)));
         JPanel titulos = new JPanel(new GridLayout(2, 1));
         titulos.setOpaque(false);
-        JLabel titulo = new JLabel("Mine Server");
+        JLabel titulo = new JLabel("Fogueira");
         titulo.setFont(fonteBase().deriveFont(Font.BOLD, 24f));
         titulo.setForeground(Color.WHITE);
-        JLabel sub = new JLabel("Seu servidor de Minecraft, com um clique  ·  v" + VERSAO_APP);
+        JLabel sub = new JLabel("O servidor da galera, com um clique  ·  v" + VERSAO_APP);
         sub.setFont(fonteBase().deriveFont(12.5f));
         sub.setForeground(COR_SUAVE);
         titulos.add(titulo);
@@ -4338,7 +4342,7 @@ public class MineServer extends JFrame {
         JButton verificarBtn = new JButton("Verificar tudo");
         verificarBtn.setToolTipText("Confere Java, memória, porta, VPN, túnel e mods antes de iniciar");
         verificarBtn.putClientProperty("JButton.buttonType", "borderless");
-        verificarBtn.setForeground(VERDE_CLARO);
+        verificarBtn.setForeground(BRASA_CLARA);
         verificarBtn.setFont(fonteBase().deriveFont(Font.BOLD, 13f));
         verificarBtn.addActionListener(e -> verificarTudo());
         acoes.add(verificarBtn);
@@ -4369,9 +4373,9 @@ public class MineServer extends JFrame {
 
         // ---- console
         console.setEditable(false);
-        console.setBackground(new Color(0x0B0E12));
+        console.setBackground(new Color(0x0E0B09));
         console.setForeground(new Color(0xC9D1D9));
-        console.setCaretColor(VERDE_CLARO);
+        console.setCaretColor(BRASA_CLARA);
         console.setFont(fonteMono(12.5f));
         console.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
         JPanel tituloConsole = new JPanel(new BorderLayout());
@@ -4645,10 +4649,54 @@ public class MineServer extends JFrame {
         java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(tam, tam,
                 java.awt.image.BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
-        desenharBloco(g, tam * 0.06f, tam * 0.04f, tam * 0.88f);
+        desenharFogueira(g, 0, 0, tam, 0);
         g.dispose();
         return img;
     }
+
+    /** Desenha a fogueira do app (lenha cruzada, pedrinhas e chama). fase anima a chama (0 = parada). */
+    static void desenharFogueira(Graphics2D g0, float x, float y, float s, float fase) {
+        Graphics2D g = (Graphics2D) g0.create();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.translate(x, y);
+        g.scale(s / 100f, s / 100f);
+        // brilho no chão
+        g.setPaint(new RadialGradientPaint(new java.awt.geom.Point2D.Float(50, 84), 46, new float[]{0f, 1f},
+                new Color[]{new Color(251, 146, 60, 110), new Color(251, 146, 60, 0)}));
+        g.fill(new java.awt.geom.Ellipse2D.Float(4, 64, 92, 40));
+        // lenha cruzada
+        for (int lado = -1; lado <= 1; lado += 2) {
+            Graphics2D gl = (Graphics2D) g.create();
+            gl.rotate(Math.toRadians(lado * 22), 50, 82);
+            gl.setPaint(new GradientPaint(0, 74, new Color(0x9A5B2E), 0, 90, new Color(0x5C3317)));
+            gl.fill(new java.awt.geom.RoundRectangle2D.Float(12, 74, 76, 15, 14, 14));
+            gl.setColor(new Color(0xE2B07A));
+            float ponta = lado < 0 ? 80 : 12;
+            gl.fill(new java.awt.geom.Ellipse2D.Float(ponta, 74, 8, 15));
+            gl.setColor(new Color(0x8B5A2B));
+            gl.fill(new java.awt.geom.Ellipse2D.Float(ponta + 2.5f, 78.5f, 3, 6));
+            gl.dispose();
+        }
+        // chama: externa (laranja), do meio (amarela) e miolo (clara)
+        float f = (float) Math.sin(fase * 7) * 2.5f, f2 = (float) Math.cos(fase * 9) * 2f;
+        chama(g, 50 + f2 * 0.4f, 80, 34, 70 + f, new Color(0xF97316), new Color(0xDC2626));
+        chama(g, 50 - f2 * 0.3f, 80, 23, 50 - f * 0.6f, new Color(0xFACC15), new Color(0xF59E0B));
+        chama(g, 50 + f2 * 0.2f, 80, 12, 28 + f * 0.4f, new Color(0xFEF9C3), new Color(0xFDE68A));
+        g.dispose();
+    }
+
+    /** Uma "gota" de fogo com base em (cx, base), largura w e altura h. */
+    private static void chama(Graphics2D g, float cx, float base, float w, float h, Color topo, Color fundo) {
+        java.awt.geom.Path2D.Float p = new java.awt.geom.Path2D.Float();
+        p.moveTo(cx, base - h);
+        p.curveTo(cx + w * 0.15f, base - h * 0.62f, cx + w * 0.62f, base - h * 0.5f, cx + w * 0.5f, base - h * 0.18f);
+        p.curveTo(cx + w * 0.42f, base + 1, cx - w * 0.42f, base + 1, cx - w * 0.5f, base - h * 0.18f);
+        p.curveTo(cx - w * 0.6f, base - h * 0.45f, cx - w * 0.05f, base - h * 0.55f, cx, base - h);
+        p.closePath();
+        g.setPaint(new GradientPaint(0, base - h, topo, 0, base, fundo));
+        g.fill(p);
+    }
+
 
     /** Desenha um bloco de grama isométrico com textura de pixels. */
     static void desenharBloco(Graphics2D g0, float x, float y, float s) {
@@ -4753,7 +4801,7 @@ public class MineServer extends JFrame {
             int w = getWidth(), h = getHeight();
             g.setColor(new Color(0, 0, 0, 90));
             g.fillRoundRect(2, 4, w - 4, h - 4, 14, 14);
-            g.setColor(new Color(0x232A33));
+            g.setColor(new Color(0x2A221D));
             g.fillRoundRect(0, 0, w - 2, h - 4, 14, 14);
             g.setColor(cor);
             g.fillRoundRect(0, 0, 6, h - 4, 6, 6);
@@ -4824,7 +4872,7 @@ public class MineServer extends JFrame {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             int w = getWidth(), h = getHeight();
             if (!isEnabled()) {
-                g.setColor(new Color(0x1A2028));
+                g.setColor(new Color(0x1E1916));
                 g.fillRoundRect(0, 0, w - 1, h - 1, 12, 12);
                 g.setColor(COR_BORDA);
                 g.drawRoundRect(0, 0, w - 1, h - 2, 12, 12);
@@ -4947,21 +4995,39 @@ public class MineServer extends JFrame {
     static class Cabecalho extends JPanel {
         private static final long serialVersionUID = 1L;
 
+        Cabecalho() {
+            javax.swing.Timer t = new javax.swing.Timer(60, e -> {
+                if (isShowing()) repaint();
+            });
+            t.start();
+        }
+
         @Override
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             int w = getWidth(), h = getHeight();
-            g.setPaint(new GradientPaint(0, 0, new Color(0x0F2A1B), w, h, new Color(0x121820)));
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setPaint(new GradientPaint(0, 0, new Color(0x2A140A), w, h, new Color(0x15110E)));
             g.fillRect(0, 0, w, h);
+            // calor vindo de baixo, à esquerda (onde fica a fogueira do logo)
+            g.setPaint(new RadialGradientPaint(new java.awt.geom.Point2D.Float(70, h), Math.max(1, w * 0.45f),
+                    new float[]{0f, 1f}, new Color[]{new Color(249, 115, 22, 70), new Color(249, 115, 22, 0)}));
+            g.fillRect(0, 0, w, h);
+            // brasas subindo
+            double t = System.currentTimeMillis() / 1000.0;
             Random r = new Random(3);
-            for (int i = 0; i < 70; i++) {
-                int px = r.nextInt(Math.max(1, w)), py = r.nextInt(Math.max(1, h));
-                int a = 6 + r.nextInt(14);
-                g.setColor(new Color(74, 222, 128, a));
-                int s = 6 + r.nextInt(3) * 4;
-                g.fillRect(px - px % 8, py - py % 8, s, s);
+            for (int i = 0; i < 46; i++) {
+                double vel = 8 + r.nextDouble() * 16, fase = r.nextDouble() * 100;
+                float px = (float) (r.nextDouble() * w + Math.sin(t * 0.8 + fase) * 10);
+                float py = (float) (h - ((t * vel + fase * 13) % (h + 20)));
+                float vida = 1f - Math.max(0, Math.min(1, (h - py) / (float) h));
+                float tam = 1.5f + r.nextInt(3);
+                g.setColor(new Color(r.nextBoolean() ? 0xFB923C : 0xFBBF24 | 0, false));
+                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.15f + 0.55f * vida));
+                g.fill(new java.awt.geom.Ellipse2D.Float(px, py, tam, tam));
             }
-            g.setPaint(new GradientPaint(0, 0, new Color(74, 222, 128, 200), w, 0, new Color(59, 130, 246, 60)));
+            g.setComposite(AlphaComposite.SrcOver);
+            g.setPaint(new GradientPaint(0, 0, new Color(251, 191, 36, 220), w, 0, new Color(249, 115, 22, 40)));
             g.fillRect(0, h - 2, w, 2);
             g.dispose();
         }
@@ -4999,7 +5065,7 @@ public class MineServer extends JFrame {
             g.setColor(COR_BORDA);
             g.draw(card);
             if (titulo != null && !titulo.isEmpty()) {
-                g.setColor(VERDE_CLARO);
+                g.setPaint(new GradientPaint(0, y + 15, CHAMA, 0, y + 29, BRASA));
                 g.fillRoundRect(x + m + 14, y + m + 15, 4, 14, 4, 4);
                 g.setFont(fonteBase().deriveFont(Font.BOLD, 13.5f));
                 g.setColor(COR_TEXTO);
@@ -5033,7 +5099,7 @@ public class MineServer extends JFrame {
             Graphics2D g = (Graphics2D) g0.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.translate(x, y);
-            Color cor = c instanceof Botao ? Color.WHITE : (c != null && c.isEnabled() ? VERDE_CLARO : COR_SUAVE);
+            Color cor = c instanceof Botao ? Color.WHITE : (c != null && c.isEnabled() ? BRASA_CLARA : COR_SUAVE);
             g.setColor(cor);
             g.setStroke(new BasicStroke(1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             switch (this) {
@@ -5153,7 +5219,7 @@ public class MineServer extends JFrame {
         sugList.setFont(fonteMono(13f));
         sugList.setBackground(new Color(0x161B22));
         sugList.setForeground(COR_TEXTO);
-        sugList.setSelectionBackground(new Color(0x15803D));
+        sugList.setSelectionBackground(new Color(0x9A3412));
         sugList.setSelectionForeground(Color.WHITE);
         sugList.setFixedCellHeight(24);
         sugList.setCellRenderer(new DefaultListCellRenderer() {
@@ -5413,7 +5479,7 @@ public class MineServer extends JFrame {
         JLabel t1 = new JLabel("Qual Minecraft você quer usar?");
         t1.setFont(fonteBase().deriveFont(Font.BOLD, 19f));
         t1.setForeground(Color.WHITE);
-        JLabel t2 = new JLabel("Escolha o jogo aberto: o Mine Server copia a versão, o Forge, os mods e o Java dele.");
+        JLabel t2 = new JLabel("Escolha o jogo aberto: a Fogueira copia a versão, o Forge, os mods e o Java dele.");
         t2.setForeground(COR_SUAVE);
         tt.add(t1);
         tt.add(t2);
@@ -5451,7 +5517,7 @@ public class MineServer extends JFrame {
         centro.add(sp, "lista");
         raiz.add(centro, BorderLayout.CENTER);
 
-        JCheckBox sempre = new JCheckBox("Mostrar esta janela ao abrir o Mine Server",
+        JCheckBox sempre = new JCheckBox("Mostrar esta janela ao abrir a Fogueira",
                 PREFS.getBoolean("seletor.abrir", true));
         sempre.setOpaque(false);
         sempre.addActionListener(e -> PREFS.putBoolean("seletor.abrir", sempre.isSelected()));
@@ -5463,7 +5529,7 @@ public class MineServer extends JFrame {
         caixas.add(sempre);
         JButton manual = new JButton("Configurar manualmente");
         JButton atualizar = new JButton("Atualizar");
-        final JButton usar = new Botao("Usar este Minecraft", VERDE, Icone.PLAY);
+        final JButton usar = new Botao("Usar este Minecraft", BRASA, Icone.PLAY);
         usar.setEnabled(false);
         JPanel botoes = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         botoes.setOpaque(false);
@@ -5629,7 +5695,7 @@ public class MineServer extends JFrame {
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g.setColor(new Color(0x2A323D));
+        g.setColor(new Color(0x342A23));
         g.fillRoundRect(2, 2, 36, 36, 10, 10);
         String l = nome == null || nome.isBlank() ? "?" : nome.trim().substring(0, 1).toUpperCase(Locale.ROOT);
         g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 18));
@@ -5642,9 +5708,9 @@ public class MineServer extends JFrame {
 
     private void avisoDetalhesLimitados(boolean bloqueado) {
         JOptionPane.showMessageDialog(this,
-                (bloqueado ? "O Windows não deixou o Mine Server ler os detalhes do jogo (versão do Forge e pasta dos mods).\n"
+                (bloqueado ? "O Windows não deixou a Fogueira ler os detalhes do jogo (versão do Forge e pasta dos mods).\n"
                         + "Isso costuma acontecer quando o jogo ou o launcher foi aberto como administrador.\n\n"
-                        + "Para resolver, feche o Mine Server e abra de novo como administrador\n"
+                        + "Para resolver, feche a Fogueira e abra de novo como administrador\n"
                         + "(botão direito no iniciar.bat > Executar como administrador).\n\n"
                         : "Não consegui ler a versão e o Forge desse programa.\n\n")
                         + "Ou complete na aba Servidor: versão do Minecraft, tipo Forge, versão do Forge e pasta de mods.\n"
@@ -5730,10 +5796,10 @@ public class MineServer extends JFrame {
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setColor(selecionado ? new Color(0x16301F) : COR_CARTAO);
+            g.setColor(selecionado ? new Color(0x2E1A0E) : COR_CARTAO);
             g.fillRoundRect(2, 4, getWidth() - 4, getHeight() - 8, 16, 16);
             g.setStroke(new BasicStroke(selecionado ? 2f : 1f));
-            g.setColor(selecionado ? VERDE_CLARO : COR_BORDA);
+            g.setColor(selecionado ? BRASA_CLARA : COR_BORDA);
             g.drawRoundRect(2, 4, getWidth() - 5, getHeight() - 9, 16, 16);
             g.dispose();
         }
@@ -5770,7 +5836,7 @@ public class MineServer extends JFrame {
     private final JTextField bedrockField = campo();
     private volatile boolean bedrockAtivo;
     private volatile int portaBedrock = 19132;
-    private static final String UA = "MineServer/" + VERSAO_APP + " (personal Minecraft server launcher)";
+    private static final String UA = "Fogueira/" + VERSAO_APP + " (personal game server launcher)";
     private static final Pattern P_GEYSER_PORTA = Pattern.compile("Started Geyser on [^\\s]*?:(\\d+)");
 
     /** Bedrock exige servidor Paper 1.20.5 ou mais novo (é onde o Geyser-Spigot roda). */
@@ -7098,7 +7164,7 @@ public class MineServer extends JFrame {
         notas.setLineWrap(true);
         notas.setWrapStyleWord(true);
         JPanel p = new JPanel(new BorderLayout(0, 8));
-        p.add(new JLabel("<html><b>Saiu o Mine Server " + escaparHtml(l.versao) + "</b> (você tem a " + VERSAO_APP
+        p.add(new JLabel("<html><b>Saiu a Fogueira " + escaparHtml(l.versao) + "</b> (você tem a " + VERSAO_APP
                 + ").<br>O que mudou:</html>"), BorderLayout.NORTH);
         p.add(new JScrollPane(notas), BorderLayout.CENTER);
         String[] ops = {"Atualizar agora", "Depois", "Pular esta versão"};
@@ -7129,7 +7195,7 @@ public class MineServer extends JFrame {
             return;
         }
         if (servidor != null) {
-            JOptionPane.showMessageDialog(this, "Pare o servidor antes de atualizar o Mine Server.\n"
+            JOptionPane.showMessageDialog(this, "Pare o servidor antes de atualizar a Fogueira.\n"
                     + "(Assim o mundo fica salvo direitinho.)", "Atualizar", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -7139,8 +7205,8 @@ public class MineServer extends JFrame {
             abrirPagina(l.pagina);
             return;
         }
-        toast("Baixando o Mine Server " + l.versao + "...", AZUL);
-        log("Baixando o Mine Server " + l.versao + "...");
+        toast("Baixando a Fogueira " + l.versao + "...", AZUL);
+        log("Baixando a Fogueira " + l.versao + "...");
         new Thread(() -> {
             File novo = new File(jar.getParentFile(), "MineServer.jar.novo");
             try {
@@ -7148,10 +7214,10 @@ public class MineServer extends JFrame {
                 if (l.tamanho > 0 && novo.length() != l.tamanho) throw new IOException("o download veio incompleto");
                 if (l.sha256 != null && !sha256(novo).equalsIgnoreCase(l.sha256)) throw new IOException("o arquivo veio corrompido");
                 try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(novo)) {
-                    if (z.getEntry("MineServer.class") == null) throw new IOException("o arquivo baixado não é o Mine Server");
+                    if (z.getEntry("MineServer.class") == null) throw new IOException("o arquivo baixado não é a Fogueira");
                 }
                 File script = escreverScriptTroca(jar, novo);
-                log("Atualização baixada. Reiniciando o Mine Server...");
+                log("Atualização baixada. Reiniciando a Fogueira...");
                 SwingUtilities.invokeLater(() -> {
                     try {
                         salvarConfig();
@@ -7166,7 +7232,7 @@ public class MineServer extends JFrame {
                         System.exit(0);
                     } catch (Exception e) {
                         JOptionPane.showMessageDialog(this, "Não consegui reiniciar sozinho: " + e.getMessage()
-                                + "\nFeche o Mine Server e abra de novo.", "Atualizar", JOptionPane.WARNING_MESSAGE);
+                                + "\nFeche a Fogueira e abra de novo.", "Atualizar", JOptionPane.WARNING_MESSAGE);
                     }
                 });
             } catch (Exception e) {
@@ -7201,7 +7267,7 @@ public class MineServer extends JFrame {
                     + "set n=0\r\n:tenta\r\nping -n 3 127.0.0.1 >nul\r\n"
                     + "move /y \"" + novo.getName() + "\" \"" + jar.getName() + "\" >nul 2>&1\r\n"
                     + "if not errorlevel 1 goto abre\r\nset /a n+=1\r\nif %n% lss 20 goto tenta\r\n"
-                    + "echo Nao consegui trocar o MineServer.jar. Feche o Mine Server e tente de novo.\r\npause\r\nexit /b\r\n"
+                    + "echo Nao consegui trocar o MineServer.jar. Feche a Fogueira e tente de novo.\r\npause\r\nexit /b\r\n"
                     + ":abre\r\nstart \"\" \"" + java + "\" -jar \"" + jar.getName() + "\"\r\n"
                     + "(goto) 2>nul & del \"%~f0\"\r\n";
             Files.write(bat.toPath(), s.getBytes(StandardCharsets.UTF_8));
@@ -7316,7 +7382,7 @@ public class MineServer extends JFrame {
         }
     }
 
-    /** Liga o Mine Server à conta do playit.gg: abre o navegador e espera a aprovação. */
+    /** Liga a Fogueira à conta do playit.gg: abre o navegador e espera a aprovação. */
     private String aprovarNoNavegador() throws Exception {
         byte[] b = new byte[5];
         new java.security.SecureRandom().nextBytes(b);
@@ -7332,7 +7398,7 @@ public class MineServer extends JFrame {
             p.setBorder(BorderFactory.createEmptyBorder(16, 18, 14, 18));
             p.add(new JLabel("<html><div style='width:380px'><b>Só na primeira vez:</b> abri o site do playit.gg no "
                     + "navegador.<br><br>1. Crie uma conta grátis (ou entre com a sua).<br>2. Clique em "
-                    + "<b>Approve</b> / <b>Aprovar</b> para ligar o Mine Server.<br><br>Esta janela fecha sozinha quando "
+                    + "<b>Approve</b> / <b>Aprovar</b> para ligar a Fogueira.<br><br>Esta janela fecha sozinha quando "
                     + "terminar.</div></html>"), BorderLayout.CENTER);
             JButton abrir = new JButton("Abrir o site de novo");
             abrir.addActionListener(e -> abrirPagina(url));
@@ -7356,10 +7422,10 @@ public class MineServer extends JFrame {
         try {
             while (!cancelado[0] && System.currentTimeMillis() < fim) {
                 String estado = txt(apiPlayit("/claim/setup", "{\"code\":\"" + codigo
-                        + "\",\"agent_type\":\"self-managed\",\"version\":\"Mine Server " + VERSAO_APP + "\"}", null));
+                        + "\",\"agent_type\":\"self-managed\",\"version\":\"Fogueira " + VERSAO_APP + "\"}", null));
                 if (!abriu) {
                     abrirPagina(url);
-                    log("Túnel: aprove o Mine Server no site do playit.gg: " + url);
+                    log("Túnel: aprove a Fogueira no site do playit.gg: " + url);
                     abriu = true;
                 }
                 if ("UserRejected".equals(estado)) throw new IOException("a ligação foi recusada no site do playit.gg");
@@ -7446,7 +7512,7 @@ public class MineServer extends JFrame {
                 if (tentativa > 0) throw new IOException("o playit.gg não criou o túnel " + tipo);
                 log("Túnel: criando o túnel " + (tipo.contains("bedrock") ? "Bedrock" : "Java") + " no playit.gg...");
                 try {
-                    apiPlayit("/tunnels/create", "{\"name\":\"Mine Server " + (tipo.contains("bedrock") ? "Bedrock" : "Java")
+                    apiPlayit("/tunnels/create", "{\"name\":\"Fogueira " + (tipo.contains("bedrock") ? "Bedrock" : "Java")
                             + "\",\"tunnel_type\":\"" + tipo + "\",\"port_type\":\"" + proto + "\",\"port_count\":1,"
                             + "\"origin\":{\"type\":\"agent\",\"data\":{\"agent_id\":\"" + agenteId
                             + "\",\"local_ip\":\"127.0.0.1\",\"local_port\":" + porta + "}},\"enabled\":true,"
@@ -7454,7 +7520,7 @@ public class MineServer extends JFrame {
                 } catch (ErroPlayit e) {
                     throw new IOException("o playit.gg não deixou criar o túnel (" + e.getMessage() + ").\n"
                             + "Crie no site playit.gg: Add Tunnel > " + (tipo.contains("bedrock") ? "Minecraft Bedrock" : "Minecraft Java")
-                            + ", porta local " + porta + ". O Mine Server usa ele sozinho depois.");
+                            + ", porta local " + porta + ". A Fogueira usa ele sozinho depois.");
                 }
                 continue;
             }
@@ -8098,7 +8164,7 @@ public class MineServer extends JFrame {
         JFileChooser fc = new JFileChooser();
         fc.setDialogTitle("Onde salvar o relatório?");
         fc.setSelectedFile(new File(desktop.isDirectory() ? desktop : new File(System.getProperty("user.home")),
-                "MineServer-relatorio-" + quando + ".zip"));
+                "Fogueira-relatorio-" + quando + ".zip"));
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         File destino = fc.getSelectedFile();
         if (!destino.getName().toLowerCase(Locale.ROOT).endsWith(".zip")) destino = new File(destino.getPath() + ".zip");
@@ -8107,7 +8173,7 @@ public class MineServer extends JFrame {
         final File dir = dirServidorAtual();
         final int t = tipo();
         final String ver = versaoTela();
-        final String info = "Mine Server " + VERSAO_APP + "\n"
+        final String info = "Fogueira " + VERSAO_APP + "\n"
                 + "Sistema: " + System.getProperty("os.name") + " " + System.getProperty("os.version") + " (" + System.getProperty("os.arch") + ")\n"
                 + "Java do app: " + System.getProperty("java.version") + " (" + System.getProperty("java.vendor") + ")\n"
                 + "Memória do PC: " + ramTotalMb() + " MB\n\n"
@@ -8639,7 +8705,7 @@ public class MineServer extends JFrame {
 
     private final JLabel destaqueEndereco = new JLabel("Servidor parado");
     private final JLabel destaqueDica = new JLabel(" ");
-    private final JButton destaqueCopiar = new Botao("Copiar", VERDE, null);
+    private final JButton destaqueCopiar = new Botao("Copiar", BRASA, null);
     private String destaqueTexto = "";
 
     private static JLabel rotuloForm(String t) {
@@ -8758,7 +8824,7 @@ public class MineServer extends JFrame {
         UIManager.put("OptionPane.errorIcon", new IconeAviso(VERMELHO, "×"));
         UIManager.put("OptionPane.questionIcon", new IconeAviso(VERDE, "?"));
         UIManager.put("OptionPane.border", new javax.swing.plaf.BorderUIResource(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(3, 0, 0, 0, VERDE),
+                BorderFactory.createMatteBorder(3, 0, 0, 0, BRASA),
                 BorderFactory.createEmptyBorder(20, 22, 14, 22))));
         UIManager.put("OptionPane.messageFont", new javax.swing.plaf.FontUIResource(fonteBase().deriveFont(14f)));
         UIManager.put("OptionPane.buttonFont", new javax.swing.plaf.FontUIResource(fonteBase().deriveFont(Font.BOLD, 13f)));
@@ -9025,7 +9091,7 @@ public class MineServer extends JFrame {
             s.append(nl);
         }
         s.append("Deu erro de \"mods diferentes\" ao entrar? Confira se a pasta mods ficou exatamente igual à deste pacote.").append(nl);
-        s.append(nl).append("Pacote gerado pelo Mine Server ").append(VERSAO_APP).append('.').append(nl);
+        s.append(nl).append("Pacote gerado pela Fogueira ").append(VERSAO_APP).append('.').append(nl);
         return s.toString();
     }
 
@@ -9504,18 +9570,18 @@ public class MineServer extends JFrame {
             // fundo
             g.setPaint(new RadialGradientPaint(new java.awt.geom.Point2D.Float(W / 2f, H * 0.38f), W * 0.75f,
                     new float[]{0f, 0.55f, 1f},
-                    new Color[]{new Color(0x173D27), new Color(0x0F1A14), new Color(0x0A0D10)}));
+                    new Color[]{new Color(0x3A1A0A), new Color(0x1A110C), new Color(0x0C0908)}));
             g.fillRect(0, 0, W, H);
 
             // grade de pixels no chão
-            g.setColor(new Color(74, 222, 128, 14));
+            g.setColor(new Color(251, 146, 60, 10));
             for (int gx = 0; gx < W; gx += 24) g.drawLine(gx, 0, gx, H);
             for (int gy = 0; gy < H; gy += 24) g.drawLine(0, gy, W, gy);
 
             // partículas
             for (float[] p : particulas) {
                 int a = Math.round(40 + 120 * p[4]);
-                g.setColor(new Color(110, 231, 150, Math.min(200, a)));
+                g.setColor(new Color(253, 186, 116, Math.min(200, a)));
                 g.fill(new java.awt.geom.Rectangle2D.Float(p[0], p[1], p[2], p[2]));
             }
 
@@ -9526,16 +9592,16 @@ public class MineServer extends JFrame {
             float bx = W / 2f - tam / 2, by = 54 + flutua + (108 - tam) / 2;
             float brilho = 0.55f + 0.25f * (float) Math.sin(seg * 3);
             g.setPaint(new RadialGradientPaint(new java.awt.geom.Point2D.Float(W / 2f, by + tam / 2), 120,
-                    new float[]{0f, 1f}, new Color[]{new Color(74, 222, 128, Math.round(90 * brilho)),
-                    new Color(74, 222, 128, 0)}));
+                    new float[]{0f, 1f}, new Color[]{new Color(251, 146, 60, Math.round(90 * brilho)),
+                    new Color(251, 146, 60, 0)}));
             g.fillOval(W / 2 - 120, Math.round(by + tam / 2 - 120), 240, 240);
             g.setColor(new Color(0, 0, 0, 70));
             float somb = 70 - flutua * 2;
             g.fill(new java.awt.geom.Ellipse2D.Float(W / 2f - somb / 2, 54 + 108 + 14, somb, 12));
-            if (tam > 1) desenharBloco(g, bx, by, tam);
+            if (tam > 1) desenharFogueira(g, bx, by, tam, seg);
 
             // título letra por letra
-            String titulo = "MINE SERVER";
+            String titulo = "FOGUEIRA";
             Font ft = new Font(Font.SANS_SERIF, Font.BOLD, 46);
             for (String nome : new String[]{"Segoe UI Black", "Segoe UI", "Inter", "Helvetica Neue"}) {
                 Font f = new Font(nome, Font.BOLD, 46);
@@ -9559,7 +9625,7 @@ public class MineServer extends JFrame {
                     float y = baseY + (1 - e) * 22;
                     gl.setColor(new Color(0, 0, 0, 120));
                     gl.drawString(ch, cx + 2, y + 3);
-                    gl.setPaint(new GradientPaint(0, baseY - 40, Color.WHITE, 0, baseY, new Color(0x86EFAC)));
+                    gl.setPaint(new GradientPaint(0, baseY - 40, Color.WHITE, 0, baseY, new Color(0xFDBA74)));
                     gl.drawString(ch, cx, y);
                     gl.dispose();
                 }
@@ -9573,7 +9639,7 @@ public class MineServer extends JFrame {
                 gs.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, ts));
                 gs.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 15));
                 gs.setColor(new Color(0xA7B3C2));
-                String s = "Seu servidor de Minecraft, com um clique";
+                String s = "O servidor da galera, com um clique";
                 gs.drawString(s, W / 2f - gs.getFontMetrics().stringWidth(s) / 2f, baseY + 30);
                 gs.dispose();
             }
@@ -9584,7 +9650,7 @@ public class MineServer extends JFrame {
             g.fillRoundRect(bxp, byp, bw, bh, bh, bh);
             int fill = Math.round(bw * progresso);
             if (fill > 0) {
-                g.setPaint(new GradientPaint(bxp, 0, new Color(0x16A34A), bxp + bw, 0, new Color(0x86EFAC)));
+                g.setPaint(new GradientPaint(bxp, 0, new Color(0xEA580C), bxp + bw, 0, new Color(0xFBBF24)));
                 g.fillRoundRect(bxp, byp, fill, bh, bh, bh);
                 Graphics2D gb = (Graphics2D) g.create();
                 gb.clip(new java.awt.geom.RoundRectangle2D.Float(bxp, byp, fill, bh, bh, bh));
@@ -9594,7 +9660,7 @@ public class MineServer extends JFrame {
                 gb.fillRect(Math.round(sx - 40), byp, 80, bh);
                 gb.dispose();
             }
-            String[] etapas = {"Iniciando o Mine Server...", "Preparando a interface...",
+            String[] etapas = {"Acendendo a Fogueira...", "Preparando a interface...",
                     "Carregando suas configurações...", "Procurando versões do Minecraft...", "Pronto!"};
             int idx = prontoEm > 0 || progresso > 0.99f ? 4 : Math.min(3, (int) (progresso * 4));
             g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
@@ -9607,7 +9673,7 @@ public class MineServer extends JFrame {
             String v = "v" + VERSAO_APP;
             g.drawString(v, W - 18 - g.getFontMetrics().stringWidth(v), H - 16);
 
-            g.setColor(new Color(74, 222, 128, 60));
+            g.setColor(new Color(251, 146, 60, 70));
             g.drawRoundRect(0, 0, W - 1, H - 1, 26, 26);
         }
     }
@@ -9618,9 +9684,9 @@ public class MineServer extends JFrame {
     static void configurarTema() {
         try {
             Map<String, String> extras = new HashMap<>();
-            extras.put("@accentColor", "#22c55e");
-            extras.put("@background", "#12161b");
-            extras.put("@foreground", "#e6e9ee");
+            extras.put("@accentColor", "#f97316");
+            extras.put("@background", "#14110f");
+            extras.put("@foreground", "#f2ece6");
             extras.put("Component.arc", "10");
             extras.put("Button.arc", "10");
             extras.put("TextComponent.arc", "10");
@@ -9630,22 +9696,22 @@ public class MineServer extends JFrame {
             extras.put("ScrollBar.width", "12");
             extras.put("ScrollBar.showButtons", "false");
             extras.put("TabbedPane.tabHeight", "42");
-            extras.put("TabbedPane.underlineColor", "#4ade80");
-            extras.put("TabbedPane.inactiveUnderlineColor", "#4ade80");
-            extras.put("TabbedPane.selectedBackground", "#1a2028");
-            extras.put("TabbedPane.hoverColor", "#1d242d");
+            extras.put("TabbedPane.underlineColor", "#fb923c");
+            extras.put("TabbedPane.inactiveUnderlineColor", "#fb923c");
+            extras.put("TabbedPane.selectedBackground", "#1e1916");
+            extras.put("TabbedPane.hoverColor", "#241d19");
             extras.put("TabbedPane.tabSeparatorsFullHeight", "true");
-            extras.put("TextField.background", "#0f1318");
-            extras.put("FormattedTextField.background", "#0f1318");
-            extras.put("Spinner.background", "#0f1318");
-            extras.put("ComboBox.background", "#0f1318");
-            extras.put("ComboBox.editableBackground", "#0f1318");
-            extras.put("List.background", "#0f1318");
-            extras.put("Component.borderColor", "#2f3843");
-            extras.put("Button.background", "#232a33");
-            extras.put("SplitPaneDivider.gripColor", "#3a4450");
-            extras.put("TitlePane.background", "#0f1512");
-            extras.put("TitlePane.inactiveBackground", "#0f1512");
+            extras.put("TextField.background", "#100d0b");
+            extras.put("FormattedTextField.background", "#100d0b");
+            extras.put("Spinner.background", "#100d0b");
+            extras.put("ComboBox.background", "#100d0b");
+            extras.put("ComboBox.editableBackground", "#100d0b");
+            extras.put("List.background", "#100d0b");
+            extras.put("Component.borderColor", "#3a2f27");
+            extras.put("Button.background", "#2a221d");
+            extras.put("SplitPaneDivider.gripColor", "#4a3c32");
+            extras.put("TitlePane.background", "#1a0f09");
+            extras.put("TitlePane.inactiveBackground", "#1a0f09");
             Class<?> flat = Class.forName("com.formdev.flatlaf.FlatLaf");
             flat.getMethod("setGlobalExtraDefaults", Map.class).invoke(null, extras);
             LookAndFeel laf = (LookAndFeel) Class.forName("com.formdev.flatlaf.FlatDarkLaf")
