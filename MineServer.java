@@ -4278,7 +4278,7 @@ public class MineServer extends JFrame {
 
     // ================================================================== Fogueira: visual
 
-    static final String VERSAO_APP = "2.11";
+    static final String VERSAO_APP = "3.0";
     static final Color COR_FUNDO = new Color(0x14110F);
     static final Color COR_CARTAO = new Color(0x1E1916);
     static final Color COR_BORDA = new Color(0x342A23);
@@ -7261,6 +7261,10 @@ public class MineServer extends JFrame {
     static File escreverScriptTroca(File jar, File novo) throws IOException {
         String java = javaParaReabrir();
         File dir = jar.getParentFile();
+        // Fogueira instalada (instalador): reabre pelo Fogueira.exe, que já usa o Java embutido.
+        String exe = System.getProperty("jpackage.app-path");
+        String reabrir = exe != null && new File(exe).isFile() ? "\"" + exe + "\""
+                : "\"" + java + "\" -jar \"" + jar.getName() + "\"";
         if (ehWindows()) {
             File bat = new File(dir, "atualizar-mineserver.bat");
             String s = "@echo off\r\nchcp 65001 >nul\r\ncd /d \"" + dir.getAbsolutePath() + "\"\r\n"
@@ -7268,7 +7272,7 @@ public class MineServer extends JFrame {
                     + "move /y \"" + novo.getName() + "\" \"" + jar.getName() + "\" >nul 2>&1\r\n"
                     + "if not errorlevel 1 goto abre\r\nset /a n+=1\r\nif %n% lss 20 goto tenta\r\n"
                     + "echo Nao consegui trocar o MineServer.jar. Feche a Fogueira e tente de novo.\r\npause\r\nexit /b\r\n"
-                    + ":abre\r\nstart \"\" \"" + java + "\" -jar \"" + jar.getName() + "\"\r\n"
+                    + ":abre\r\nstart \"\" " + reabrir + "\r\n"
                     + "(goto) 2>nul & del \"%~f0\"\r\n";
             Files.write(bat.toPath(), s.getBytes(StandardCharsets.UTF_8));
             return bat;
@@ -9746,7 +9750,50 @@ public class MineServer extends JFrame {
         }
     }
 
+    /** Grava o ícone da fogueira como .ico (usado para montar o instalador). */
+    static void salvarIco(File destino) throws IOException {
+        int[] tams = {16, 24, 32, 48, 64, 128, 256};
+        List<byte[]> pngs = new ArrayList<>();
+        for (int t : tams) {
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(iconeApp(t), "png", b);
+            pngs.add(b.toByteArray());
+        }
+        java.nio.ByteBuffer bb = java.nio.ByteBuffer.allocate(6 + 16 * tams.length
+                + pngs.stream().mapToInt(x -> x.length).sum()).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        bb.putShort((short) 0).putShort((short) 1).putShort((short) tams.length);
+        int off = 6 + 16 * tams.length;
+        for (int i = 0; i < tams.length; i++) {
+            bb.put((byte) (tams[i] >= 256 ? 0 : tams[i])).put((byte) (tams[i] >= 256 ? 0 : tams[i]))
+                    .put((byte) 0).put((byte) 0).putShort((short) 1).putShort((short) 32)
+                    .putInt(pngs.get(i).length).putInt(off);
+            off += pngs.get(i).length;
+        }
+        for (byte[] png : pngs) bb.put(png);
+        Files.write(destino.toPath(), bb.array());
+    }
+
     public static void main(String[] args) {
+        String logTeste = System.getProperty("mineserver.autoteste.log");
+        if (logTeste != null) {
+            try {
+                PrintStream ps = new PrintStream(new FileOutputStream(logTeste), true, "UTF-8");
+                System.setOut(ps);
+                System.setErr(ps);
+            } catch (Exception ignored) {
+            }
+        }
+        String ico = System.getProperty("mineserver.gerar-icone");
+        if (ico != null) {
+            try {
+                salvarIco(new File(ico));
+                System.out.println("Ícone salvo em " + ico);
+                System.exit(0);
+            } catch (Exception e) {
+                e.printStackTrace();
+                System.exit(1);
+            }
+        }
         System.setProperty("awt.useSystemAAFontSettings", "on");
         System.setProperty("swing.aatext", "true");
         configurarTema();

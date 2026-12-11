@@ -3,7 +3,7 @@ name: Teste dos servidores
 on:
   push:
     branches: [main]
-    paths: ["MineServer.java", ".github/workflows/teste.yml"]
+    paths: ["MineServer.java", ".github/workflows/teste.yml", "instalador/**"]
   workflow_dispatch:
 
 jobs:
@@ -48,3 +48,59 @@ jobs:
             teste-servidores/**/installer.log
             teste-servidores/**/*.log
           if-no-files-found: ignore
+
+  instalador:
+    name: Instalador (.exe)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Compilar e montar o app com Java embutido
+        shell: bash
+        run: |
+          V=$(grep -oP 'VERSAO_APP = "\K[^"]+' MineServer.java)
+          echo "VERSAO=$V" >> "$GITHUB_ENV"
+          javac -encoding UTF-8 --release 17 -d build MineServer.java
+          jar cfm MineServer.jar manifest.txt -C build .
+          mkdir -p pacote/lib
+          curl -fsSL -o pacote/lib/flatlaf-3.8.jar https://repo1.maven.org/maven2/com/formdev/flatlaf/3.8/flatlaf-3.8.jar
+          echo "5e06f19b28ef1fa1543fa99ac632903aa2cede6b  pacote/lib/flatlaf-3.8.jar" | sha1sum -c -
+          cp MineServer.jar pacote/
+          java -Dmineserver.gerar-icone=fogueira.ico -cp build MineServer
+          jlink --add-modules java.base,java.desktop,java.net.http,java.prefs,java.management,jdk.management,jdk.crypto.ec,java.logging,java.xml,jdk.charsets,java.naming,jdk.unsupported,jdk.zipfs,java.scripting,jdk.localedata \
+            --strip-debug --no-header-files --no-man-pages --output runtime
+          jpackage --type app-image --name Fogueira --input pacote --main-jar MineServer.jar --main-class MineServer \
+            --runtime-image runtime --icon fogueira.ico --app-version "$V" --vendor Werneckin \
+            --description "Fogueira: o servidor da galera" --java-options "-Dfile.encoding=UTF-8" --dest dist
+          ls dist/Fogueira dist/Fogueira/app
+      - name: Gerar o instalador
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc "/DVersao=$env:VERSAO" instalador\fogueira.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-Item saida\Fogueira-Instalador.exe | Format-List Name,Length
+      - name: Instalar em silêncio e ligar um servidor pela Fogueira instalada
+        shell: pwsh
+        run: |
+          $p = Start-Process saida\Fogueira-Instalador.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/TASKS=atalho" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Write-Error "instalador saiu com $($p.ExitCode)"; exit 1 }
+          $app = "$env:LOCALAPPDATA\Programs\Fogueira\Fogueira.exe"
+          if (-not (Test-Path $app)) { Write-Error "Fogueira.exe não foi instalado"; exit 1 }
+          if (-not (Test-Path "$env:USERPROFILE\Desktop\Fogueira.lnk") -and -not (Test-Path "$env:PUBLIC\Desktop\Fogueira.lnk")) { Write-Error "atalho da área de trabalho não foi criado"; exit 1 }
+          New-Item -ItemType Directory -Force teste-instalado | Out-Null
+          $env:JAVA_TOOL_OPTIONS = "-Dmineserver.autoteste=vanilla:1.21.4 -Dmineserver.autoteste.log=$PWD\teste-instalado\saida.txt"
+          $r = Start-Process $app -WorkingDirectory "$PWD\teste-instalado" -Wait -PassThru
+          Get-Content teste-instalado\saida.txt -ErrorAction SilentlyContinue | Select-Object -Last 25
+          if ($r.ExitCode -ne 0) { Write-Error "a Fogueira instalada saiu com $($r.ExitCode)"; exit 1 }
+          $u = Start-Process "$env:LOCALAPPDATA\Programs\Fogueira\unins000.exe" -ArgumentList "/VERYSILENT" -Wait -PassThru
+          Write-Host "Desinstalador saiu com $($u.ExitCode)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador
+          path: saida/Fogueira-Instalador.exe

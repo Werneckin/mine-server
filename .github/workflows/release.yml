@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   release:
@@ -45,6 +46,13 @@ jobs:
           echo "5e06f19b28ef1fa1543fa99ac632903aa2cede6b  pacote/MineServer/lib/flatlaf-3.8.jar" | sha1sum -c -
           cp MineServer.jar MineServer.java compilar.bat iniciar.bat LEIA-ME.md pacote/MineServer/
           cd pacote && zip -r ../MineServer.zip MineServer
+      - name: Pegar o instalador testado
+        if: steps.versao.outputs.existe == 'nao' && github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v4
+        with:
+          name: instalador
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
       - name: Publicar
         if: steps.versao.outputs.existe == 'nao'
         uses: softprops/action-gh-release@v2
@@ -53,6 +61,8 @@ jobs:
           target_commitish: ${{ github.event.workflow_run.head_sha || github.sha }}
           name: Fogueira ${{ steps.versao.outputs.tag }}
           body_path: notas/${{ steps.versao.outputs.tag }}.md
+          fail_on_unmatched_files: false
           files: |
+            Fogueira-Instalador.exe
             MineServer.jar
             MineServer.zip
