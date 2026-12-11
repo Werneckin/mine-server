@@ -2,7 +2,8 @@ name: Publicar versão
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -12,15 +13,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Ver a versão
+        id: versao
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep -oP 'VERSAO_APP = "\K[^"]+' MineServer.java)
+          echo "tag=v$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" >/dev/null 2>&1; then echo "existe=sim" >> "$GITHUB_OUTPUT"; else echo "existe=nao" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.versao.outputs.existe == 'nao'
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
       - name: Compilar
+        if: steps.versao.outputs.existe == 'nao'
         run: |
           javac -encoding UTF-8 --release 17 -d build MineServer.java
           jar cfm MineServer.jar manifest.txt -C build .
       - name: Montar o zip
+        if: steps.versao.outputs.existe == 'nao'
         run: |
           mkdir -p pacote/MineServer/lib
           curl -fsSL -o pacote/MineServer/lib/flatlaf-3.8.jar https://repo1.maven.org/maven2/com/formdev/flatlaf/3.8/flatlaf-3.8.jar
@@ -28,10 +40,13 @@ jobs:
           cp MineServer.jar MineServer.java compilar.bat iniciar.bat LEIA-ME.md pacote/MineServer/
           cd pacote && zip -r ../MineServer.zip MineServer
       - name: Publicar
+        if: steps.versao.outputs.existe == 'nao'
         uses: softprops/action-gh-release@v2
         with:
-          name: Mine Server ${{ github.ref_name }}
-          body_path: notas/${{ github.ref_name }}.md
+          tag_name: ${{ steps.versao.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Mine Server ${{ steps.versao.outputs.tag }}
+          body_path: notas/${{ steps.versao.outputs.tag }}.md
           files: |
             MineServer.jar
             MineServer.zip
