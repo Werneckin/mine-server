@@ -1,0 +1,2 @@
+Main-Class: MineServer
+Class-Path: lib/flatlaf-3.8.jar

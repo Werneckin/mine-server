@@ -1,0 +1,45 @@
+# Mine Server
+
+Launcher para abrir seu servidor de Minecraft (Vanilla, Forge, NeoForge ou Fabric) com um clique.
+
+## Como abrir
+1. Deixe a pasta assim, com tudo junto:
+   ```
+   MineServer.jar
+   lib/flatlaf-3.8.jar
+   iniciar.bat
+   ```
+2. Dê dois cliques em **MineServer.jar** (ou em **iniciar.bat**).
+   Precisa do Java 17 ou mais novo, o mesmo que o Minecraft 1.20.1 usa.
+
+Se faltar a pasta `lib`, o app abre igual, só que com um tema escuro mais simples.
+
+## Como compilar de novo (se mexer no MineServer.java)
+Rode **compilar.bat**. Ele baixa o FlatLaf se faltar, compila e gera um MineServer.jar novo.
+Ou na mão:
+```
+javac -encoding UTF-8 -d build MineServer.java
+jar cfm MineServer.jar manifest.txt -C build .
+```
+(`manifest.txt` com `Main-Class: MineServer` e `Class-Path: lib/flatlaf-3.8.jar`.)
+
+## O que tem de novo
+- Tela de abertura animada.
+- **NeoForge e Fabric** (versão 2.1): em Tipo de servidor escolha NeoForge ou Fabric. Deixe a versão do carregador em branco para usar a mais nova. O Escolher Minecraft aberto também reconhece jogos NeoForge e Fabric. No Fabric, mods marcados como "só cliente" ficam de fora sozinhos.
+- **Liberar Bedrock** (aba Servidor): em Vanilla 1.20.5+ o servidor roda em Paper com Geyser, Floodgate e ViaVersion. Em NeoForge e Fabric o app instala Geyser e Floodgate como mods (e a Fabric API no Fabric), mas só na versão do Minecraft que o Geyser suporta, normalmente a mais nova. Quem joga no celular/console entra com o IP e a porta Bedrock (UDP 19132) mostrados em Endereços. Não funciona com Forge.
+- **Jogadores** (aba Jogadores, versão 2.2): lista de quem está online, com Expulsar, Banir, Dar/Tirar OP, Pôr na whitelist e Mudar modo de jogo. Embaixo ficam a whitelist (com a opção de ligar/desligar), os administradores (OP) e os banidos, cada um com campo para adicionar e botão para remover. Mudanças precisam do servidor rodando.
+- **Desempenho** (aba Desempenho, versão 2.3): TPS, RAM e CPU do servidor ao vivo, com gráfico dos últimos 10 minutos e um resumo no topo da janela. Quando o servidor trava (TPS baixo ou "Can't keep up"), aparece um aviso com dicas. O TPS é medido em Forge, NeoForge e Minecraft 1.20.3+; nas versões mais antigas só aparecem RAM, CPU e os avisos de atraso.
+- **Backup agendado** (aba Loadouts, versão 2.3): "Fazer backup a cada X minutos enquanto o servidor estiver rodando", guardando só os últimos N (os mais antigos são apagados sozinhos). Pula o backup se ninguém jogou desde o último e mostra a hora do próximo.
+- **Mods** (aba Mods, versão 2.4): procura mods no Modrinth já filtrando pelo seu carregador e versão do Minecraft e instala com um clique (junto com as dependências) na pasta de mods do loadout. Mostra quais já estão instalados e quais são só do jogo. Também lista os mods da pasta e remove (vão para a pasta mods-removidos). CurseForge não entra porque exige chave própria.
+- **Rede virtual / NordVPN Meshnet** (versão 2.5): em Endereços aparece a linha "Rede virtual (VPN)" com o IP do seu PC no NordVPN Meshnet, Radmin, ZeroTier ou Tailscale. É o endereço que funciona sem abrir porta (o amigo precisa estar na mesma rede virtual). O IP da rede local não se confunde mais com o da VPN, e a linha Internet avisa quando não vai funcionar (CGNAT ou porta fechada).
+- **Atualização automática** (versão 2.5): ao abrir, o app confere se saiu versão nova no GitHub, mostra o que mudou e, com um clique, baixa, troca o MineServer.jar e reabre. Também tem o botão **Procurar atualização** na aba Servidor.
+- **Túnel playit.gg** (versão 2.6): marque "Túnel playit.gg" na aba Servidor. Quando o servidor fica online, o app baixa o playit, liga o túnel e mostra em Endereços um endereço que funciona de qualquer lugar, sem abrir porta e sem VPN (com Bedrock liberado, cria também o endereço Bedrock). Na primeira vez abre o site do playit.gg para criar uma conta grátis e aprovar o Mine Server. Funciona no Windows e no Linux.
+- **Loadouts** (aba Loadouts): cada loadout guarda um mundo (novo ou um mapa seu) com a versão, o Forge, os mods e as regras. Clique em **Jogar** para carregar e iniciar. Cada loadout tem sua pasta de backups (`ServidoresMinecraft/Backups/<nome>`), com backup automático ao parar o servidor e **Restaurar o backup escolhido**. A antiga aba Mapa virou **Regras**.
+- **Escolher o Minecraft aberto:** ao abrir o app, aparece a lista dos jogos abertos (instância, versão, Forge, quantidade de mods, Java e RAM). Ao escolher um, o app preenche a versão, o Forge, a pasta de mods, os mapas e o Java do servidor (o mesmo do jogo). Também dá para abrir pelo botão **Escolher Minecraft aberto...** ou clicar em **Configurar manualmente**. Se o jogo não aparecer, marque **Mostrar todos os programas abertos** e escolha o jogo (costuma ser `javaw.exe`, com o título "Minecraft...").
+- Visual escuro novo, com cabeçalho, status (Parado, Iniciando, Online), jogadores online, tempo online e horário do último salvamento.
+- Botão **Salvar agora** (ou **Ctrl+S**): manda `save-all flush` e avisa quando o servidor confirmar.
+- Console colorido: erros em vermelho, avisos em amarelo, jogadores em roxo.
+- **Sugestões no console:** enquanto você digita, aparecem comandos (inclusive os dos mods, lidos do servidor quando ele fica online), opções do comando, jogadores online e seletores (@a, @p...). **Tab** ou clique completa, **↑/↓** escolhem, **Esc** fecha. Sem sugestões abertas, **↑/↓** navegam no histórico de comandos.
+- Avisos na tela quando o servidor fica online e quando alguém entra.
+
+Suas configurações, perfis e backups do app antigo continuam valendo.

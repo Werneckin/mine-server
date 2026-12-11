@@ -1,0 +1,37 @@
+name: Publicar versão
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Compilar
+        run: |
+          javac -encoding UTF-8 --release 17 -d build MineServer.java
+          jar cfm MineServer.jar manifest.txt -C build .
+      - name: Montar o zip
+        run: |
+          mkdir -p pacote/MineServer/lib
+          curl -fsSL -o pacote/MineServer/lib/flatlaf-3.8.jar https://repo1.maven.org/maven2/com/formdev/flatlaf/3.8/flatlaf-3.8.jar
+          echo "5e06f19b28ef1fa1543fa99ac632903aa2cede6b  pacote/MineServer/lib/flatlaf-3.8.jar" | sha1sum -c -
+          cp MineServer.jar MineServer.java compilar.bat iniciar.bat LEIA-ME.md pacote/MineServer/
+          cd pacote && zip -r ../MineServer.zip MineServer
+      - name: Publicar
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Mine Server ${{ github.ref_name }}
+          body_path: notas/${{ github.ref_name }}.md
+          files: |
+            MineServer.jar
+            MineServer.zip
