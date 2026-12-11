@@ -71,6 +71,7 @@ jobs:
           echo "5e06f19b28ef1fa1543fa99ac632903aa2cede6b  pacote/lib/flatlaf-3.8.jar" | sha1sum -c -
           cp MineServer.jar pacote/
           java -Dmineserver.gerar-icone=fogueira.ico -cp build MineServer
+          java -Dmineserver.gerar-arte-instalador=arte -cp build MineServer
           jlink --add-modules java.base,java.desktop,java.net.http,java.prefs,java.management,jdk.management,jdk.crypto.ec,java.logging,java.xml,jdk.charsets,java.naming,jdk.unsupported,jdk.zipfs,java.scripting,jdk.localedata \
             --strip-debug --no-header-files --no-man-pages --output runtime
           jpackage --type app-image --name Fogueira --input pacote --main-jar MineServer.jar --main-class MineServer \

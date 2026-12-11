@@ -22,7 +22,11 @@ UninstallDisplayIcon={app}\Fogueira.exe
 UninstallDisplayName=Fogueira
 Compression=lzma2/max
 SolidCompression=yes
-WizardStyle=modern
+WizardStyle=modern dark
+WizardImageFile=..\arte\lateral-1x.bmp,..\arte\lateral-2x.bmp
+WizardSmallImageFile=..\arte\pequena-1x.bmp,..\arte\pequena-2x.bmp
+WizardImageStretch=yes
+DisableWelcomePage=no
 CloseApplications=yes
 RestartApplications=no
 

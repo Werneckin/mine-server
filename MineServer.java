@@ -4278,7 +4278,7 @@ public class MineServer extends JFrame {
 
     // ================================================================== Fogueira: visual
 
-    static final String VERSAO_APP = "3.0";
+    static final String VERSAO_APP = "3.0.1";
     static final Color COR_FUNDO = new Color(0x14110F);
     static final Color COR_CARTAO = new Color(0x1E1916);
     static final Color COR_BORDA = new Color(0x342A23);
@@ -9773,6 +9773,53 @@ public class MineServer extends JFrame {
         Files.write(destino.toPath(), bb.array());
     }
 
+    /** Imagens do instalador (Inno Setup): faixa lateral e ícone pequeno, em 1x e 2x, como .bmp. */
+    static void salvarArteInstalador(File dir) throws IOException {
+        dir.mkdirs();
+        for (int k = 1; k <= 2; k++) {
+            int w = 164 * k, h = 314 * k;
+            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = img.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g.setPaint(new GradientPaint(0, 0, new Color(0x2A140A), 0, h, new Color(0x0E0B09)));
+            g.fillRect(0, 0, w, h);
+            g.setPaint(new RadialGradientPaint(new java.awt.geom.Point2D.Float(w / 2f, h * 0.42f), w * 0.9f,
+                    new float[]{0f, 1f}, new Color[]{new Color(249, 115, 22, 90), new Color(249, 115, 22, 0)}));
+            g.fillRect(0, 0, w, h);
+            Random r = new Random(5);
+            for (int i = 0; i < 40 * k; i++) {
+                float px = r.nextFloat() * w, py = r.nextFloat() * h * 0.8f;
+                g.setColor(new Color(r.nextBoolean() ? 0xFB923C : 0xFBBF24));
+                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.15f + r.nextFloat() * 0.5f));
+                float t = (1 + r.nextInt(3)) * k;
+                g.fill(new java.awt.geom.Ellipse2D.Float(px, py, t, t));
+            }
+            g.setComposite(AlphaComposite.SrcOver);
+            float tam = 112 * k;
+            desenharFogueira(g, w / 2f - tam / 2, h * 0.22f, tam, 0.3f);
+            g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 24 * k));
+            String t = "FOGUEIRA";
+            FontMetrics fm = g.getFontMetrics();
+            g.setPaint(new GradientPaint(0, h * 0.68f - 24 * k, Color.WHITE, 0, h * 0.68f, new Color(0xFDBA74)));
+            g.drawString(t, w / 2f - fm.stringWidth(t) / 2f, h * 0.68f);
+            g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 11 * k));
+            g.setColor(new Color(0xA8998B));
+            String sub = "o servidor da galera";
+            g.drawString(sub, w / 2f - g.getFontMetrics().stringWidth(sub) / 2f, h * 0.68f + 20 * k);
+            g.dispose();
+            javax.imageio.ImageIO.write(img, "bmp", new File(dir, "lateral-" + k + "x.bmp"));
+            int p = 55 * k;
+            java.awt.image.BufferedImage pq = new java.awt.image.BufferedImage(p, p, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            Graphics2D g2 = pq.createGraphics();
+            g2.setColor(new Color(0x202020));
+            g2.fillRect(0, 0, p, p);
+            desenharFogueira(g2, 0, 0, p, 0.3f);
+            g2.dispose();
+            javax.imageio.ImageIO.write(pq, "bmp", new File(dir, "pequena-" + k + "x.bmp"));
+        }
+    }
+
     public static void main(String[] args) {
         String logTeste = System.getProperty("mineserver.autoteste.log");
         if (logTeste != null) {
@@ -9781,6 +9828,16 @@ public class MineServer extends JFrame {
                 System.setOut(ps);
                 System.setErr(ps);
             } catch (Exception ignored) {
+            }
+        }
+        String arte = System.getProperty("mineserver.gerar-arte-instalador");
+        if (arte != null) {
+            try {
+                salvarArteInstalador(new File(arte));
+                System.exit(0);
+            } catch (Exception e) {
+                e.printStackTrace();
+                System.exit(1);
             }
         }
         String ico = System.getProperty("mineserver.gerar-icone");

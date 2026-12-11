@@ -1,0 +1,82 @@
+name: Prints do instalador
+
+on:
+  push:
+    branches: [prints]
+
+permissions:
+  contents: write
+
+jobs:
+  prints:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Montar o instalador
+        shell: bash
+        run: |
+          V=$(grep -oP 'VERSAO_APP = "\K[^"]+' MineServer.java)
+          javac -encoding UTF-8 --release 17 -d build MineServer.java
+          jar cfm MineServer.jar manifest.txt -C build .
+          mkdir -p pacote/lib
+          curl -fsSL -o pacote/lib/flatlaf-3.8.jar https://repo1.maven.org/maven2/com/formdev/flatlaf/3.8/flatlaf-3.8.jar
+          echo "5e06f19b28ef1fa1543fa99ac632903aa2cede6b  pacote/lib/flatlaf-3.8.jar" | sha1sum -c -
+          cp MineServer.jar pacote/
+          java -Dmineserver.gerar-icone=fogueira.ico -cp build MineServer
+          java -Dmineserver.gerar-arte-instalador=arte -cp build MineServer
+          jlink --add-modules java.base,java.desktop,java.net.http,java.prefs,java.management,jdk.management,jdk.crypto.ec,java.logging,java.xml,jdk.charsets,java.naming,jdk.unsupported,jdk.zipfs,java.scripting,jdk.localedata \
+            --strip-debug --no-header-files --no-man-pages --output runtime
+          jpackage --type app-image --name Fogueira --input pacote --main-jar MineServer.jar --main-class MineServer \
+            --runtime-image runtime --icon fogueira.ico --app-version "$V" --vendor Werneckin --dest dist
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/DVersao=$V" instalador/fogueira.iss
+      - name: Passar pelas telas tirando prints
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @"
+          using System; using System.Runtime.InteropServices;
+          public class W { [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            public struct R { public int L, T, Rt, B; } }
+          "@
+          New-Item -ItemType Directory -Force prints | Out-Null
+          function Janela { Get-Process | Where-Object { ($_.ProcessName -like "Fogueira*") -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1 }
+          function Print($nome) {
+            Start-Sleep -Seconds 3
+            $p = Janela
+            if (-not $p) { Write-Host "sem janela para $nome"; return }
+            [W]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+            Start-Sleep -Milliseconds 700
+            $r = New-Object W+R; [W]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
+            $w = $r.Rt - $r.L; $h = $r.B - $r.T
+            $bmp = New-Object System.Drawing.Bitmap $w, $h
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size)
+            $bmp.Save("$PWD\prints\$nome.png", [System.Drawing.Imaging.ImageFormat]::Png)
+            Write-Host "print $nome ($w x $h) de $($p.ProcessName)"
+          }
+          function Enter { $p = Janela; [W]::SetForegroundWindow($p.MainWindowHandle) | Out-Null; Start-Sleep -Milliseconds 400; [System.Windows.Forms.SendKeys]::SendWait("{ENTER}") }
+          Start-Process saida\Fogueira-Instalador.exe
+          Print "1-boas-vindas"; Enter
+          Print "2-atalhos"; Enter
+          Print "3-pronto-para-instalar"; Enter
+          Start-Sleep -Seconds 12
+          Print "4-concluido"; Enter
+          Start-Sleep -Seconds 12
+          Print "5-app-aberto"
+          Get-Process | Where-Object { $_.ProcessName -like "Fogueira*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Get-ChildItem prints
+      - name: Guardar os prints num branch
+        shell: bash
+        run: |
+          mkdir /tmp/r && cp prints/*.png /tmp/r/
+          git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
+          git checkout --orphan prints-resultado
+          git rm -rf -q . ; rm -rf * 2>/dev/null || true
+          cp /tmp/r/*.png .
+          git add *.png && git commit -q -m "Prints do instalador" && git push -f origin prints-resultado
