@@ -8319,10 +8319,11 @@ public class MineServer extends JFrame {
     private void atualizarCompatibilidade() {
         int t = tipo();
         String ver = versaoTela();
-        String motivo = servidor == null ? motivoTipoIncompativel(t, ver) : null;
+        boolean ocioso = servidor == null && !pararBtn.isEnabled();
+        String motivo = ocioso ? motivoTipoIncompativel(t, ver) : null;
         avisoTipoLbl.setText(motivo == null ? "" : "<html><div style='width:420px'>" + escaparHtml(motivo) + "</div></html>");
         avisoTipoLbl.setVisible(motivo != null);
-        if (servidor == null) {
+        if (ocioso) {
             iniciarBtn.setEnabled(motivo == null);
             iniciarBtn.setToolTipText(motivo);
         }
@@ -8350,18 +8351,16 @@ public class MineServer extends JFrame {
             }
             if (pode) bm = "Blocos e itens de mods aparecem como blocos comuns (ou nem aparecem) para quem joga no Bedrock.";
         }
+        if (!ocioso) return;
         if (!pode && bedrockChk.isSelected()) bedrockChk.setSelected(false);
-        bedrockChk.setEnabled(pode && servidor == null);
+        bedrockChk.setEnabled(pode && ocioso);
         bedrockMotivoLbl.setText(bm == null ? "" : "<html><div style='width:430px'>" + escaparHtml(bm) + "</div></html>");
         bedrockMotivoLbl.setForeground(pode ? COR_SUAVE : AMARELO);
         bedrockMotivoLbl.setVisible(bm != null && (!pode || bedrockChk.isSelected()));
         final String alvo = usar;
-        bedrockUsarBtn.setVisible(alvo != null && servidor == null);
+        bedrockUsarBtn.setVisible(alvo != null);
         if (alvo != null) bedrockUsarBtn.setText("Mudar para o Minecraft " + alvo);
         bedrockUsarBtn.putClientProperty("alvo", alvo);
-        diagBtn.setEnabled(servidor != null);
-        diagBtn.setToolTipText(servidor != null ? "Testa se dá para entrar no servidor de fora"
-                : "Ligue o servidor para testar a conexão");
     }
 
     @SuppressWarnings("unchecked")
