@@ -45,3 +45,17 @@ Name: "{autodesktop}\Fogueira"; Filename: "{app}\Fogueira.exe"; Tasks: atalho
 
 [Run]
 Filename: "{app}\Fogueira.exe"; Description: "Abrir a Fogueira agora"; Flags: nowait postinstall skipifsilent
+
+[Messages]
+; "a Fogueira" no feminino (o texto padrão diz "o [name]").
+WelcomeLabel1=Bem-vindo ao instalador da Fogueira
+WelcomeLabel2=Isto vai instalar a Fogueira {#Versao} no seu computador.%n%nÉ rapidinho e não precisa de senha de administrador. Clique em Avançar para continuar.
+SelectTasksLabel2=Escolha se quer um atalho na área de trabalho e clique em Avançar.
+ReadyLabel1=Tudo pronto para instalar a Fogueira no seu computador.
+PreparingDesc=Preparando para instalar a Fogueira no seu computador.
+InstallingLabel=Espere um pouquinho enquanto a Fogueira é instalada.
+FinishedHeadingLabel=A Fogueira está instalada!
+FinishedLabelNoIcons=A Fogueira foi instalada no seu computador.
+FinishedLabel=A Fogueira foi instalada no seu computador. Você pode abrir pelo atalho no Menu Iniciar ou na área de trabalho.
+ConfirmUninstall=Quer mesmo remover a Fogueira? Seus servidores, mundos e backups não são apagados.
+UninstalledAll=A Fogueira foi removida do seu computador.
