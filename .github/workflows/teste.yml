@@ -17,11 +17,12 @@ jobs:
         caso:
           - "vanilla:1.21.4"
           - "vanilla:1.21.4::bedrock"
+          - "vanilla:ultima"
           - "forge:1.20.1"
           - "forge:1.16.5"
           - "neoforge:1.21.1"
           - "fabric:1.21.1"
-          - "fabric:ultima::bedrock"
+          - "fabric:geyser::bedrock"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

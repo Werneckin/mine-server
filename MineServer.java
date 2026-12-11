@@ -8145,7 +8145,7 @@ public class MineServer extends JFrame {
             long fim = System.currentTimeMillis() + 60_000;
             while (System.currentTimeMillis() < fim) {
                 synchronized (versoes) {
-                    if (versoes.containsKey(ver) || ver.equals("ultima") && !versoes.isEmpty()) break;
+                    if (versoes.containsKey(ver) || (ver.equals("ultima") || ver.equals("geyser")) && !versoes.isEmpty()) break;
                 }
                 dormir(500);
             }
@@ -8154,6 +8154,19 @@ public class MineServer extends JFrame {
                 dormir(1500);
                 verEscolhida = versaoBox.getItemCount() > 0 ? String.valueOf(versaoBox.getItemAt(0)) : "";
                 System.out.println("AUTOTESTE: última versão = " + verEscolhida);
+            }
+            if (ver.equals("geyser")) {
+                try {
+                    Object todas = lerJson(baixarTextoUa(urlModrinth("geyser", TIPOS[t], null)));
+                    Object gv = caminhoJson(((List<?>) todas).get(0), "game_versions");
+                    for (Object o : (List<?>) gv) {
+                        String g = String.valueOf(o);
+                        if (g.matches("[\\d.]+") && (verEscolhida.equals("geyser") || compararVersao(g, verEscolhida) > 0)) verEscolhida = g;
+                    }
+                } catch (Exception e) {
+                    System.out.println("AUTOTESTE: não consegui ver a versão do Geyser: " + e);
+                }
+                System.out.println("AUTOTESTE: versão do Geyser = " + verEscolhida);
             }
             final String verFinal = verEscolhida;
             try {
