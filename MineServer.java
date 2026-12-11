@@ -4225,7 +4225,7 @@ public class MineServer extends JFrame {
 
     // ================================================================== Mine Server: visual
 
-    static final String VERSAO_APP = "2.8";
+    static final String VERSAO_APP = "2.9";
     static final Color COR_FUNDO = new Color(0x12161B);
     static final Color COR_CARTAO = new Color(0x1A2028);
     static final Color COR_BORDA = new Color(0x2A323D);
@@ -8007,24 +8007,29 @@ public class MineServer extends JFrame {
     }
 
     private void mostrarVerificacao(List<Checagem> r) {
-        StringBuilder sb = new StringBuilder("<html><div style='width:500px'>");
         int erros = 0, avisos = 0;
         for (Checagem c : r) {
             if (c.nivel() == 2) erros++;
             if (c.nivel() == 1) avisos++;
+        }
+        String titulo = erros > 0 ? erros + " problema(s) para resolver" : avisos > 0 ? "Tudo certo, com " + avisos + " aviso(s)"
+                : "Tudo certo!";
+        StringBuilder sb = new StringBuilder("<html><body style='width:350px'><p style='font-size:13px;margin-bottom:10px'><b>"
+                + titulo + "</b></p>");
+        for (Checagem c : r) {
             String cor = c.nivel() == 0 ? "#4ade80" : c.nivel() == 1 ? "#f59e0b" : "#ef4444";
             String sim = c.nivel() == 0 ? "✓" : c.nivel() == 1 ? "!" : "✗";
             sb.append("<p style='margin-bottom:7px'><font color='").append(cor).append("'><b>").append(sim).append("  ")
                     .append(escaparHtml(c.item())).append("</b></font><br><font color='#b8c1cc'>")
                     .append(escaparHtml(c.detalhe())).append("</font></p>");
         }
-        sb.append("</div></html>");
+        sb.append("</body></html>");
         JLabel l = new JLabel(sb.toString());
         JScrollPane sp = new JScrollPane(l);
         sp.setBorder(BorderFactory.createEmptyBorder());
-        sp.setPreferredSize(new Dimension(560, Math.min(460, l.getPreferredSize().height + 10)));
-        String titulo = erros > 0 ? erros + " problema(s) para resolver" : avisos > 0 ? "Tudo certo, com " + avisos + " aviso(s)"
-                : "Tudo certo!";
+        sp.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        sp.getVerticalScrollBar().setUnitIncrement(16);
+        sp.setPreferredSize(new Dimension(500, Math.min(460, l.getPreferredSize().height + 10)));
         JOptionPane.showMessageDialog(this, sp, "Verificar tudo: " + titulo,
                 erros > 0 ? JOptionPane.ERROR_MESSAGE : avisos > 0 ? JOptionPane.WARNING_MESSAGE : JOptionPane.INFORMATION_MESSAGE);
     }
@@ -8140,13 +8145,20 @@ public class MineServer extends JFrame {
             long fim = System.currentTimeMillis() + 60_000;
             while (System.currentTimeMillis() < fim) {
                 synchronized (versoes) {
-                    if (versoes.containsKey(ver)) break;
+                    if (versoes.containsKey(ver) || ver.equals("ultima") && !versoes.isEmpty()) break;
                 }
                 dormir(500);
             }
+            String verEscolhida = ver;
+            if (ver.equals("ultima")) {
+                dormir(1500);
+                verEscolhida = versaoBox.getItemCount() > 0 ? String.valueOf(versaoBox.getItemAt(0)) : "";
+                System.out.println("AUTOTESTE: última versão = " + verEscolhida);
+            }
+            final String verFinal = verEscolhida;
             try {
                 SwingUtilities.invokeAndWait(() -> {
-                    versaoBox.getEditor().setItem(ver);
+                    versaoBox.getEditor().setItem(verFinal);
                     tipoBox.setSelectedIndex(t);
                     forgeField.setText(car);
                     modsField.setText(mods.getAbsolutePath());

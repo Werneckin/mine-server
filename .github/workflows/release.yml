@@ -1,7 +1,10 @@
 name: Publicar versão
 
 on:
-  push:
+  # Só publica depois que o teste dos servidores passar.
+  workflow_run:
+    workflows: ["Teste dos servidores"]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -10,9 +13,12 @@ permissions:
 
 jobs:
   release:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Ver a versão
         id: versao
         env:
@@ -44,7 +50,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.versao.outputs.tag }}
-          target_commitish: ${{ github.sha }}
+          target_commitish: ${{ github.event.workflow_run.head_sha || github.sha }}
           name: Mine Server ${{ steps.versao.outputs.tag }}
           body_path: notas/${{ steps.versao.outputs.tag }}.md
           files: |
