@@ -164,6 +164,12 @@ public class MineServer extends JFrame {
         c.gridx = 1;
         jogo.add(ramSpin, c);
 
+        avisoTipoLbl.setForeground(AMARELO);
+        avisoTipoLbl.setVisible(false);
+        c.gridx = 1; c.gridy = 6; c.gridwidth = 2;
+        jogo.add(avisoTipoLbl, c);
+        c.gridwidth = 1;
+
         JPanel conexao = new JPanel(new GridBagLayout());
         conexao.setBorder(cartao("Conexão"));
         c.gridx = 0; c.gridy = 0;
@@ -178,6 +184,26 @@ public class MineServer extends JFrame {
         opcoes.setLayout(new BoxLayout(opcoes, BoxLayout.Y_AXIS));
         opcoes.add(pirataChk);
         opcoes.add(bedrockChk);
+        bedrockMotivoLbl.setFont(fonteBase().deriveFont(12f));
+        bedrockMotivoLbl.setBorder(BorderFactory.createEmptyBorder(0, 24, 2, 0));
+        bedrockMotivoLbl.setVisible(false);
+        opcoes.add(bedrockMotivoLbl);
+        bedrockUsarBtn.putClientProperty("JButton.buttonType", "borderless");
+        bedrockUsarBtn.setForeground(VERDE_CLARO);
+        bedrockUsarBtn.setVisible(false);
+        bedrockUsarBtn.setToolTipText("Troca a versão do Minecraft do servidor (os mods precisam ser dessa versão)");
+        bedrockUsarBtn.addActionListener(e -> {
+            Object alvo = bedrockUsarBtn.getClientProperty("alvo");
+            if (alvo != null) {
+                versaoBox.getEditor().setItem(String.valueOf(alvo));
+                atualizarCompatibilidade();
+            }
+        });
+        JPanel usarLinha = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
+        usarLinha.add(bedrockUsarBtn);
+        usarLinha.setAlignmentX(0f);
+        opcoes.add(usarLinha);
+        bedrockChk.addActionListener(e -> atualizarCompatibilidade());
         opcoes.add(tunelChk);
         tunelChk.setToolTipText("<html>Cria um endereço público grátis no playit.gg (funciona mesmo com CGNAT, sem mexer no roteador).<br>"
                 + "Na primeira vez abre o site para você criar uma conta grátis e aprovar o Mine Server.<br>"
@@ -330,6 +356,24 @@ public class MineServer extends JFrame {
                 log("Não consegui abrir a pasta " + alvo + ": " + ex.getMessage());
             }
         });
+        diagBtn.setEnabled(false);
+        diagBtn.setToolTipText("Ligue o servidor para testar a conexão");
+        Component edVersao = versaoBox.getEditor().getEditorComponent();
+        if (edVersao instanceof javax.swing.text.JTextComponent) {
+            ((javax.swing.text.JTextComponent) edVersao).getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+                public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                    SwingUtilities.invokeLater(MineServer.this::atualizarCompatibilidade);
+                }
+
+                public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                    SwingUtilities.invokeLater(MineServer.this::atualizarCompatibilidade);
+                }
+
+                public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                }
+            });
+        }
+        versaoBox.addActionListener(e -> atualizarCompatibilidade());
         tipoBox.setSelectedIndex(1);
         Runtime.getRuntime().addShutdownHook(new Thread(this::pararTunel));
         carregarConfig();
@@ -417,7 +461,11 @@ public class MineServer extends JFrame {
         pastaBtn.setEnabled(!rodando);
         javaField.setEnabled(!rodando);
         javaBtn.setEnabled(!rodando);
+        diagBtn.setEnabled(rodando);
+        diagBtn.setToolTipText(rodando ? "Testa se dá para entrar no servidor de fora" : "Ligue o servidor para testar a conexão");
         if (rodando) {
+            avisoTipoLbl.setVisible(false);
+            bedrockUsarBtn.setVisible(false);
             forgeField.setEnabled(false);
             modsField.setEnabled(false);
             modsBtn.setEnabled(false);
@@ -440,6 +488,7 @@ public class MineServer extends JFrame {
         modsBtn.setEnabled(forge);
         pularClienteChk.setEnabled(forge);
         atualizarBedrockUi();
+        atualizarCompatibilidade();
     }
 
     private static final File CONFIG = new File(System.getProperty("user.home"), ".servidor-minecraft.properties");
@@ -3105,6 +3154,10 @@ public class MineServer extends JFrame {
         pacoteBtn.setToolTipText("Gera um .zip com os mods certos, o instalador e o passo a passo para seus amigos entrarem");
         pacoteBtn.addActionListener(e -> abrirPacoteAmigos());
         lb.add(pacoteBtn);
+        JButton importarBtn = new JButton("Importar modpack...");
+        importarBtn.setToolTipText("Abre um modpack .mrpack (Modrinth) ou .zip (CurseForge / Server Pack) e prepara o servidor");
+        importarBtn.addActionListener(e -> importarModpack());
+        lb.add(importarBtn);
         perfilIniciarBtn.setVisible(false);
 
         JPanel cartaoLoadouts = new JPanel(new BorderLayout(0, 10));
@@ -4225,7 +4278,7 @@ public class MineServer extends JFrame {
 
     // ================================================================== Mine Server: visual
 
-    static final String VERSAO_APP = "2.9";
+    static final String VERSAO_APP = "2.10";
     static final Color COR_FUNDO = new Color(0x12161B);
     static final Color COR_CARTAO = new Color(0x1A2028);
     static final Color COR_BORDA = new Color(0x2A323D);
@@ -5717,7 +5770,7 @@ public class MineServer extends JFrame {
     private final JTextField bedrockField = campo();
     private volatile boolean bedrockAtivo;
     private volatile int portaBedrock = 19132;
-    private static final String UA = "MineServer/2.6 (personal Minecraft server launcher)";
+    private static final String UA = "MineServer/" + VERSAO_APP + " (personal Minecraft server launcher)";
     private static final Pattern P_GEYSER_PORTA = Pattern.compile("Started Geyser on [^\\s]*?:(\\d+)");
 
     /** Bedrock exige servidor Paper 1.20.5 ou mais novo (é onde o Geyser-Spigot roda). */
@@ -6510,6 +6563,10 @@ public class MineServer extends JFrame {
         pacote.setToolTipText("Gera um .zip com estes mods, o instalador e o passo a passo para seus amigos");
         pacote.addActionListener(e -> abrirPacoteAmigos());
         bi.add(pacote);
+        JButton importar = new JButton("Importar modpack...");
+        importar.setToolTipText("Abre um modpack .mrpack (Modrinth) ou .zip (CurseForge / Server Pack) e prepara o servidor");
+        importar.addActionListener(e -> importarModpack());
+        bi.add(importar);
         JPanel cartaoInst = new JPanel(new BorderLayout(0, 8));
         cartaoInst.setBorder(cartao("Mods instalados"));
         modsInstTitulo.setForeground(COR_SUAVE);
@@ -8231,6 +8288,352 @@ public class MineServer extends JFrame {
             Thread.sleep(ms);
         } catch (InterruptedException ignored) {
         }
+    }
+
+    // ================================================================== Compatibilidade e modpacks (2.10)
+
+    private final JLabel avisoTipoLbl = new JLabel();
+    private final JLabel bedrockMotivoLbl = new JLabel();
+    private final JButton bedrockUsarBtn = new JButton();
+    /** Versões do Minecraft que o Geyser mais novo suporta, por carregador ("fabric", "neoforge"). */
+    private final Map<String, List<String>> geyserVersoes = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Set<String> geyserBuscando = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    static boolean versaoDeLancamento(String v) {
+        return v != null && v.matches("\\d+\\.\\d+(\\.\\d+)?");
+    }
+
+    /** Motivo para o tipo de servidor não existir nessa versão do Minecraft (ou null se existe). */
+    static String motivoTipoIncompativel(int t, String ver) {
+        if (!versaoDeLancamento(ver)) return null;
+        if (t == 2 && compararVersao(ver, "1.20.1") < 0)
+            return "O NeoForge só existe a partir do Minecraft 1.20.1. Para versões mais antigas, use Forge.";
+        if (t == 3 && compararVersao(ver, "1.14") < 0)
+            return "O Fabric só existe a partir do Minecraft 1.14. Para versões mais antigas, use Forge.";
+        if (t == 1 && compararVersao(ver, "1.5.2") < 0)
+            return "O app só monta servidor Forge a partir do Minecraft 1.5.2.";
+        return null;
+    }
+
+    /** Liga/desliga opções conforme o tipo e a versão, sempre dizendo o porquê. */
+    private void atualizarCompatibilidade() {
+        int t = tipo();
+        String ver = versaoTela();
+        String motivo = servidor == null ? motivoTipoIncompativel(t, ver) : null;
+        avisoTipoLbl.setText(motivo == null ? "" : "<html><div style='width:420px'>" + escaparHtml(motivo) + "</div></html>");
+        avisoTipoLbl.setVisible(motivo != null);
+        if (servidor == null) {
+            iniciarBtn.setEnabled(motivo == null);
+            iniciarBtn.setToolTipText(motivo);
+        }
+        // Bedrock
+        String bm = null;
+        String usar = null;
+        boolean pode = true;
+        if (t == 1) {
+            pode = false;
+            bm = "Bedrock não funciona com Forge: o Geyser não existe para Forge. Use Vanilla, NeoForge ou Fabric.";
+        } else if (t == 0) {
+            if (versaoDeLancamento(ver) && !versaoAceitaBedrock(ver)) {
+                pode = false;
+                bm = "Bedrock precisa do Minecraft 1.20.5 ou mais novo.";
+            }
+        } else {
+            List<String> vs = geyserVersoes.get(TIPOS[t]);
+            if (vs == null) {
+                buscarVersoesGeyser(TIPOS[t]);
+            } else if (!vs.isEmpty() && versaoDeLancamento(ver) && !vs.contains(ver)) {
+                pode = false;
+                usar = vs.get(vs.size() - 1);
+                bm = "No " + NOMES_CARREGADOR[t] + ", o Geyser hoje só funciona no Minecraft " + String.join(", ", vs)
+                        + " (versões antigas do Geyser não aceitam o Bedrock atualizado).";
+            }
+            if (pode) bm = "Blocos e itens de mods aparecem como blocos comuns (ou nem aparecem) para quem joga no Bedrock.";
+        }
+        if (!pode && bedrockChk.isSelected()) bedrockChk.setSelected(false);
+        bedrockChk.setEnabled(pode && servidor == null);
+        bedrockMotivoLbl.setText(bm == null ? "" : "<html><div style='width:430px'>" + escaparHtml(bm) + "</div></html>");
+        bedrockMotivoLbl.setForeground(pode ? COR_SUAVE : AMARELO);
+        bedrockMotivoLbl.setVisible(bm != null && (!pode || bedrockChk.isSelected()));
+        final String alvo = usar;
+        bedrockUsarBtn.setVisible(alvo != null && servidor == null);
+        if (alvo != null) bedrockUsarBtn.setText("Mudar para o Minecraft " + alvo);
+        bedrockUsarBtn.putClientProperty("alvo", alvo);
+        diagBtn.setEnabled(servidor != null);
+        diagBtn.setToolTipText(servidor != null ? "Testa se dá para entrar no servidor de fora"
+                : "Ligue o servidor para testar a conexão");
+    }
+
+    @SuppressWarnings("unchecked")
+    private void buscarVersoesGeyser(String loader) {
+        if (!geyserBuscando.add(loader)) return;
+        new Thread(() -> {
+            List<String> r = new ArrayList<>();
+            try {
+                Object todas = lerJson(baixarTextoUa(urlModrinth("geyser", loader, null)));
+                if (todas instanceof List && !((List<Object>) todas).isEmpty()) {
+                    Object gv = caminhoJson(((List<Object>) todas).get(0), "game_versions");
+                    if (gv instanceof List) for (Object o : (List<Object>) gv) {
+                        String g = String.valueOf(o);
+                        if (versaoDeLancamento(g)) r.add(g);
+                    }
+                    r.sort(MineServer::compararVersao);
+                }
+                geyserVersoes.put(loader, r);
+            } catch (Exception e) {
+                // sem internet: não bloqueia nada (o erro aparece ao iniciar, com explicação)
+                geyserVersoes.put(loader, new ArrayList<>());
+            }
+            SwingUtilities.invokeLater(this::atualizarCompatibilidade);
+        }, "geyser-versoes").start();
+    }
+
+    // ---- importar modpack
+
+    /** Importa um modpack: .mrpack (Modrinth), .zip exportado do CurseForge ou Server Pack (.zip com a pasta mods). */
+    private void importarModpack() {
+        if (servidor != null) {
+            toast("Pare o servidor antes de importar um modpack.", AMARELO);
+            return;
+        }
+        JFileChooser fc = new JFileChooser(new File(System.getProperty("user.home"), "Downloads"));
+        fc.setDialogTitle("Escolha o modpack (.mrpack do Modrinth ou .zip do CurseForge / Server Pack)");
+        fc.setFileFilter(new FileNameExtensionFilter("Modpack (.mrpack, .zip)", "mrpack", "zip"));
+        if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        File arq = fc.getSelectedFile();
+        String pasta = pastaField.getText().trim();
+        File base = new File(new File(pasta.isEmpty() ? pastaBase.getPath() : pasta), "Modpacks");
+        toast("Importando o modpack... pode levar alguns minutos.", AZUL);
+        new Thread(() -> {
+            try {
+                Modpack mp = importarModpackArquivo(arq, base);
+                SwingUtilities.invokeLater(() -> aplicarModpack(mp));
+            } catch (Exception e) {
+                log("Não consegui importar o modpack: " + e.getMessage());
+                SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this, "Não consegui importar o modpack:\n"
+                        + e.getMessage(), "Importar modpack", JOptionPane.WARNING_MESSAGE));
+            }
+        }, "importar-modpack").start();
+    }
+
+    /** Resultado da importação. tipo -1 = não deu para descobrir. */
+    static final class Modpack {
+        String nome = "Modpack", mc = "", carregador = "", aviso;
+        int tipo = -1;
+        File mods;
+    }
+
+    private void aplicarModpack(Modpack mp) {
+        if (!mp.mc.isEmpty()) versaoBox.getEditor().setItem(mp.mc);
+        if (mp.tipo >= 0) tipoBox.setSelectedIndex(mp.tipo);
+        forgeField.setText(mp.carregador);
+        if (mp.mods != null) modsField.setText(mp.mods.getAbsolutePath());
+        atualizarTipo();
+        String txt = "Modpack \"" + mp.nome + "\" pronto: Minecraft " + (mp.mc.isEmpty() ? "?" : mp.mc)
+                + (mp.tipo > 0 ? " + " + NOMES_CARREGADOR[mp.tipo] + " " + mp.carregador : "")
+                + (mp.mods != null ? ", " + Math.max(0, contarMods(mp.mods)) + " mods" : "") + ".";
+        log(txt);
+        if (mp.aviso != null) {
+            JOptionPane.showMessageDialog(this, "<html><div style='width:420px'>" + escaparHtml(txt) + "<br><br>"
+                    + escaparHtml(mp.aviso).replace("\n", "<br>") + "</div></html>", "Importar modpack", JOptionPane.WARNING_MESSAGE);
+        } else {
+            toast(txt + " Clique em Iniciar (ou salve como loadout).", VERDE);
+        }
+    }
+
+    private static String nomeModpack(String s) {
+        String n = s == null ? "" : s.replaceAll("[\\\\/:*?\"<>|]", "").trim();
+        return n.isEmpty() ? "Modpack" : n;
+    }
+
+    /** Extrai as entradas que começam com prefixo (ex.: "overrides/") para destino, sem sair da pasta. */
+    private static int extrairPrefixo(java.util.zip.ZipFile z, String prefixo, File destino) throws IOException {
+        Path raiz = destino.toPath().toAbsolutePath().normalize();
+        int n = 0;
+        for (Enumeration<? extends ZipEntry> en = z.entries(); en.hasMoreElements(); ) {
+            ZipEntry e = en.nextElement();
+            if (!e.getName().startsWith(prefixo) || e.isDirectory()) continue;
+            String rel = e.getName().substring(prefixo.length());
+            if (rel.isEmpty()) continue;
+            Path alvo = raiz.resolve(rel).normalize();
+            if (!alvo.startsWith(raiz)) continue;
+            Files.createDirectories(alvo.getParent());
+            try (InputStream in = z.getInputStream(e)) {
+                Files.copy(in, alvo, StandardCopyOption.REPLACE_EXISTING);
+            }
+            n++;
+        }
+        return n;
+    }
+
+    @SuppressWarnings("unchecked")
+    Modpack importarModpackArquivo(File arq, File base) throws Exception {
+        Modpack mp = new Modpack();
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(arq)) {
+            ZipEntry idx = z.getEntry("modrinth.index.json");
+            ZipEntry man = z.getEntry("manifest.json");
+            if (idx != null) {
+                Object j = lerJson(lerTexto(z, idx));
+                mp.nome = nomeModpack(txt(caminhoJson(j, "name")));
+                File jogo = new File(base, mp.nome);
+                jogo.mkdirs();
+                Object dep = caminhoJson(j, "dependencies");
+                mp.mc = Objects.toString(txt(caminhoJson(dep, "minecraft")), "");
+                if (caminhoJson(dep, "forge") != null) {
+                    mp.tipo = 1;
+                    mp.carregador = txt(caminhoJson(dep, "forge"));
+                } else if (caminhoJson(dep, "neoforge") != null) {
+                    mp.tipo = 2;
+                    mp.carregador = txt(caminhoJson(dep, "neoforge"));
+                } else if (caminhoJson(dep, "fabric-loader") != null) {
+                    mp.tipo = 3;
+                    mp.carregador = txt(caminhoJson(dep, "fabric-loader"));
+                } else if (caminhoJson(dep, "quilt-loader") != null) {
+                    throw new IOException("Modpacks de Quilt ainda não são suportados.");
+                } else {
+                    mp.tipo = 0;
+                }
+                Path raiz = jogo.toPath().toAbsolutePath().normalize();
+                List<Object> files = (List<Object>) caminhoJson(j, "files");
+                int i = 0, total = files == null ? 0 : files.size(), pulados = 0;
+                if (files != null) for (Object f : files) {
+                    i++;
+                    if ("unsupported".equals(txt(caminhoJson(f, "env", "server")))) {
+                        pulados++;
+                        continue;
+                    }
+                    String path = txt(caminhoJson(f, "path"));
+                    Path alvo = raiz.resolve(path).normalize();
+                    if (path == null || !alvo.startsWith(raiz)) continue;
+                    Object dls = caminhoJson(f, "downloads");
+                    if (!(dls instanceof List) || ((List<Object>) dls).isEmpty()) continue;
+                    String sha1 = txt(caminhoJson(f, "hashes", "sha1"));
+                    File destino = alvo.toFile();
+                    if (destino.isFile() && sha1 != null && sha1(destino).equalsIgnoreCase(sha1)) continue;
+                    log("Modpack: baixando " + i + "/" + total + " " + destino.getName());
+                    baixarArquivo(txt(((List<Object>) dls).get(0)), destino);
+                    if (sha1 != null && !sha1(destino).equalsIgnoreCase(sha1)) {
+                        destino.delete();
+                        throw new IOException("O arquivo " + destino.getName() + " veio corrompido. Tente de novo.");
+                    }
+                }
+                extrairPrefixo(z, "overrides/", jogo);
+                extrairPrefixo(z, "server-overrides/", jogo);
+                mp.mods = new File(jogo, "mods");
+                mp.mods.mkdirs();
+                if (pulados > 0) log("Modpack: " + pulados + " mods só de cliente ficaram de fora.");
+                return mp;
+            }
+            if (man != null) {
+                Object j = lerJson(lerTexto(z, man));
+                mp.nome = nomeModpack(txt(caminhoJson(j, "name")));
+                File jogo = new File(base, mp.nome);
+                jogo.mkdirs();
+                mp.mc = Objects.toString(txt(caminhoJson(j, "minecraft", "version")), "");
+                Object lds = caminhoJson(j, "minecraft", "modLoaders");
+                if (lds instanceof List) for (Object l : (List<Object>) lds) {
+                    String id = txt(caminhoJson(l, "id"));
+                    if (id == null) continue;
+                    if (id.startsWith("forge-")) {
+                        mp.tipo = 1;
+                        mp.carregador = id.substring(6);
+                    } else if (id.startsWith("neoforge-")) {
+                        mp.tipo = 2;
+                        mp.carregador = id.substring(9);
+                    } else if (id.startsWith("fabric-")) {
+                        mp.tipo = 3;
+                        mp.carregador = id.substring(7);
+                    }
+                    if ("true".equals(txt(caminhoJson(l, "primary")))) break;
+                }
+                String over = txt(caminhoJson(j, "overrides"));
+                extrairPrefixo(z, (over == null ? "overrides" : over) + "/", jogo);
+                Object files = caminhoJson(j, "files");
+                int nArquivos = files instanceof List ? ((List<Object>) files).size() : 0;
+                File inst = acharInstanciaCurseForge(mp.nome);
+                if (inst != null && contarMods(new File(inst, "mods")) > 0) {
+                    mp.mods = new File(inst, "mods");
+                    mp.aviso = "Usei os mods da instância \"" + inst.getName() + "\" que já está instalada no seu CurseForge.";
+                } else {
+                    mp.mods = new File(jogo, "mods");
+                    mp.mods.mkdirs();
+                    if (nArquivos > 0) {
+                        mp.aviso = "Este .zip do CurseForge não traz os " + nArquivos + " mods, só a lista (o CurseForge "
+                                + "não deixa outros programas baixarem sem uma chave deles).\n\nPara resolver, faça um destes:\n"
+                                + "1. Instale o modpack no app do CurseForge, abra o jogo e use \"Escolher Minecraft aberto\"; ou\n"
+                                + "2. Na página do modpack, baixe o \"Server Pack\" e importe esse .zip aqui.";
+                    }
+                }
+                return mp;
+            }
+            // Server Pack: um .zip com a pasta mods (às vezes dentro de outra pasta)
+            String prefixo = null;
+            for (Enumeration<? extends ZipEntry> en = z.entries(); en.hasMoreElements(); ) {
+                String n = en.nextElement().getName();
+                int k = n.indexOf("mods/");
+                if (k >= 0 && (k == 0 || n.charAt(k - 1) == '/') && n.endsWith(".jar") && n.indexOf('/', k + 5) < 0) {
+                    String p = n.substring(0, k);
+                    if (prefixo == null || p.length() < prefixo.length()) prefixo = p;
+                }
+            }
+            if (prefixo == null) throw new IOException("Esse arquivo não parece um modpack (não tem modrinth.index.json, "
+                    + "manifest.json nem pasta mods).");
+            mp.nome = nomeModpack(arq.getName().replaceAll("(?i)\\.(zip|mrpack)$", ""));
+            File jogo = new File(base, mp.nome);
+            jogo.mkdirs();
+            extrairPrefixo(z, prefixo, jogo);
+            mp.mods = new File(jogo, "mods");
+            // descobre a versão pelas bibliotecas ou pelo nome dos jars
+            for (Enumeration<? extends ZipEntry> en = z.entries(); en.hasMoreElements() && mp.tipo < 0; ) {
+                String n = en.nextElement().getName();
+                Matcher m;
+                if ((m = Pattern.compile("libraries/net/minecraftforge/forge/(\\d[\\d.]*)-([\\d.]+)/").matcher(n)).find()
+                        || (m = Pattern.compile("forge-(\\d[\\d.]*)-([\\d.]+)-(?:installer|universal|server)\\.jar").matcher(n)).find()) {
+                    mp.tipo = 1;
+                    mp.mc = m.group(1);
+                    mp.carregador = m.group(2);
+                } else if ((m = Pattern.compile("libraries/net/neoforged/neoforge/([\\d.]+(?:-beta)?)/").matcher(n)).find()
+                        || (m = Pattern.compile("neoforge-([\\d.]+(?:-beta)?)-installer\\.jar").matcher(n)).find()) {
+                    mp.tipo = 2;
+                    mp.carregador = m.group(1);
+                    String[] p = mp.carregador.split("\\.");
+                    mp.mc = p[0].length() <= 2 && Integer.parseInt(p[0]) < 26 ? "1." + p[0] + (p[1].equals("0") ? "" : "." + p[1])
+                            : p[0] + "." + p[1];
+                }
+            }
+            if (mp.tipo < 0) {
+                File[] jars = mp.mods.listFiles((d, n) -> n.endsWith(".jar"));
+                int forge = 0, fabric = 0, neo = 0;
+                if (jars != null) for (File jf : jars) {
+                    String[] i = infoMod(jf);
+                    if (i == null) continue;
+                    if (i[1].equals("forge")) forge++;
+                    else if (i[1].equals("neoforge")) neo++;
+                    else fabric++;
+                }
+                mp.tipo = neo > 0 ? 2 : fabric > forge ? 3 : forge > 0 ? 1 : -1;
+                mp.aviso = "Não consegui descobrir a versão do Minecraft e do carregador deste Server Pack. "
+                        + "Confira a versão na aba Servidor antes de iniciar.";
+            }
+            return mp;
+        }
+    }
+
+    /** Procura no CurseForge a instância com esse nome (pasta curseforge/minecraft/Instances). */
+    static File acharInstanciaCurseForge(String nome) {
+        List<File> raizes = new ArrayList<>();
+        raizes.add(new File(System.getProperty("user.home"), "curseforge/minecraft/Instances"));
+        raizes.add(new File(System.getProperty("user.home"), "Documents/Curse/Minecraft/Instances"));
+        String n = nome.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        for (File r : raizes) {
+            File[] ds = r.listFiles(File::isDirectory);
+            if (ds == null) continue;
+            for (File d : ds) {
+                String dn = d.getName().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+                if (!n.isEmpty() && (dn.equals(n) || dn.startsWith(n) || n.startsWith(dn))) return d;
+            }
+        }
+        return null;
     }
 
     // ================================================================== Visual 2.8
