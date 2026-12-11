@@ -33,7 +33,7 @@ jobs:
             --strip-debug --no-header-files --no-man-pages --output runtime
           jpackage --type app-image --name Fogueira --input pacote --main-jar MineServer.jar --main-class MineServer \
             --runtime-image runtime --icon fogueira.ico --app-version "$V" --vendor Werneckin --dest dist
-          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/DVersao=$V" instalador/fogueira.iss
+          MSYS_NO_PATHCONV=1 "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/DVersao=$V" instalador/fogueira.iss
       - name: Passar pelas telas tirando prints
         shell: pwsh
         run: |
