@@ -8,10 +8,10 @@ AppId={{6F0B8E2A-5C1D-4E7B-9A3F-F06E1A000001}
 AppName=Fogueira
 AppVersion={#Versao}
 AppVerName=Fogueira {#Versao}
-AppPublisher=Vckneck.inc
-AppCopyright=© 2026 Vckneck.inc
-VersionInfoCompany=Vckneck.inc
-VersionInfoCopyright=© 2026 Vckneck.inc
+AppPublisher=Vckneck Inc.
+AppCopyright=© 2026 Vckneck Inc. Todos os direitos reservados.
+VersionInfoCompany=Vckneck Inc.
+VersionInfoCopyright=© 2026 Vckneck Inc. Todos os direitos reservados.
 VersionInfoVersion={#Versao}
 AppPublisherURL=https://github.com/Werneckin/mine-server
 DefaultDirName={localappdata}\Programs\Fogueira
@@ -53,7 +53,7 @@ Filename: "{app}\Fogueira.exe"; Description: "Abrir a Fogueira agora"; Flags: no
 [Messages]
 ; "a Fogueira" no feminino (o texto padrão diz "o [name]").
 WelcomeLabel1=Bem-vindo ao instalador da Fogueira
-WelcomeLabel2=Este assistente vai instalar a Fogueira {#Versao} no seu computador.%n%nA instalação leva só alguns segundos.%n%n© 2026 Vckneck.inc
+WelcomeLabel2=Este assistente vai instalar a Fogueira {#Versao} no seu computador.%n%nA instalação leva só alguns segundos.%n%n© 2026 Vckneck Inc. Todos os direitos reservados.
 SelectTasksLabel2=Escolha se quer um atalho na área de trabalho e clique em Avançar.
 ReadyLabel1=Tudo pronto para instalar a Fogueira no seu computador.
 PreparingDesc=Preparando para instalar a Fogueira no seu computador.
