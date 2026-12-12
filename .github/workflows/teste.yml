@@ -74,7 +74,7 @@ jobs:
           java -Dmineserver.gerar-arte-instalador=arte -cp build MineServer
           jlink --add-modules java.base,java.desktop,java.net.http,java.prefs,java.management,jdk.management,jdk.crypto.ec,java.logging,java.xml,jdk.charsets,java.naming,jdk.unsupported,jdk.zipfs,java.scripting,jdk.localedata \
             --strip-debug --no-header-files --no-man-pages --output runtime
-          jpackage --type app-image --name Fogueira --input pacote --main-jar MineServer.jar --main-class MineServer \
+          jpackage --type app-image --name Fogueira --input pacote --main-jar MineServer.jar --main-class MineServer --vendor "Vckneck.inc" --copyright "© 2026 Vckneck.inc" \
             --runtime-image runtime --icon fogueira.ico --app-version "$V" --vendor Werneckin \
             --description "Fogueira: o servidor da galera" --java-options "-Dfile.encoding=UTF-8" --dest dist
           ls dist/Fogueira dist/Fogueira/app
