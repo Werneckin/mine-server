@@ -43,12 +43,15 @@ Name: "atalho"; Description: "Criar atalho na área de trabalho"; GroupDescripti
 [Files]
 Source: "..\dist\Fogueira\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
+Source: "LEIA-ME.txt"; DestDir: "{app}"; Flags: ignoreversion
+
 [Icons]
 Name: "{autoprograms}\Fogueira"; Filename: "{app}\Fogueira.exe"
 Name: "{autodesktop}\Fogueira"; Filename: "{app}\Fogueira.exe"; Tasks: atalho
 
 [Run]
 Filename: "{app}\Fogueira.exe"; Description: "Abrir a Fogueira agora"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\LEIA-ME.txt"; Description: "Abrir o LEIA-ME (como usar)"; Flags: postinstall shellexec skipifsilent nowait unchecked
 
 [Messages]
 ; "a Fogueira" no feminino (o texto padrão diz "o [name]").

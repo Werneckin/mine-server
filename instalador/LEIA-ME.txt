@@ -1,0 +1,52 @@
+FOGUEIRA - o servidor da galera
+===============================
+
+A Fogueira abre um servidor de Minecraft no seu computador com um clique.
+Funciona com Vanilla, Forge, NeoForge e Fabric.
+
+
+COMO COMEÇAR
+------------
+1. Abra o Minecraft na versão (e com os mods) que você quer jogar.
+2. Abra a Fogueira. Ela reconhece o jogo aberto e já escolhe a versão certa.
+3. Clique em Iniciar. Na primeira vez ela baixa tudo o que precisa sozinha,
+   inclusive o Java certo.
+4. Quando aparecer "Online", passe o endereço do cartão
+   "Endereço para os amigos" pra galera.
+
+O servidor continua ligado mesmo se você fechar o Minecraft.
+Para desligar, clique em Parar (o mundo é salvo antes).
+
+
+COMO OS AMIGOS ENTRAM
+---------------------
+- Na mesma casa (mesma rede): usam o endereço da rede local.
+- De longe: ligue o "Túnel" na aba Servidor e passe o endereço que aparecer,
+  ou use uma rede virtual (como o NordVPN Meshnet) e passe o IP dela.
+- Com mods: os amigos precisam dos mesmos mods. O botão "Pacote pros amigos"
+  (abas Loadouts e Mods) monta um zip com tudo e um passo a passo.
+
+
+O QUE MAIS TEM
+--------------
+- Jogadores: expulsar, banir, dar OP, whitelist e modo de jogo.
+- Desempenho: TPS, RAM e CPU ao vivo, com avisos quando o servidor trava.
+- Mods: procurar e instalar mods do Modrinth com um clique.
+- Importar modpack: .mrpack, Server Pack ou .zip do CurseForge.
+- Loadouts: guardar configurações e mapas diferentes, com backup automático.
+- Verificar tudo: confere se está tudo certo antes de abrir o servidor.
+
+
+ATUALIZAÇÕES
+------------
+A Fogueira avisa quando sai uma versão nova e se atualiza sozinha.
+Não precisa baixar o instalador de novo.
+
+
+DESINSTALAR
+-----------
+Configurações do Windows > Aplicativos > Fogueira > Desinstalar.
+Seus servidores, mundos e backups não são apagados.
+
+
+© 2026 Vckneck Inc. Todos os direitos reservados.

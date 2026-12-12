@@ -1,6 +1,6 @@
 # Fogueira 🔥
 
-_(antigo Fogueira)_
+_(antigo Mine Server)_
 
 O servidor da galera: abre seu servidor de Minecraft (Vanilla, Forge, NeoForge ou Fabric) com um clique.
 
