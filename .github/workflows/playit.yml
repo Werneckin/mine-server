@@ -1,0 +1,27 @@
+name: Teste do playit (Windows)
+
+on:
+  push:
+    paths: [".github/workflows/playit.yml", "MineServer.java"]
+  workflow_dispatch:
+
+jobs:
+  playitd:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Baixar e ligar o playitd do jeito que a Fogueira liga
+        shell: pwsh
+        run: |
+          $d = "$env:RUNNER_TEMP\playit"; New-Item -ItemType Directory -Force $d | Out-Null
+          Invoke-WebRequest https://github.com/playit-cloud/playit-agent/releases/latest/download/playitd-windows-x86_64.exe -OutFile "$d\playitd.exe"
+          'secret_key = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"' | Set-Content -Encoding ascii "$d\playit.toml"
+          $env:PLAYIT_LOG = "info"
+          $p = Start-Process "$d\playitd.exe" -ArgumentList "--secret-path","$d\playit.toml","--socket-path","\\.\pipe\fogueira-playit-teste" -WorkingDirectory $d -RedirectStandardError "$d\err.log" -RedirectStandardOutput "$d\out.log" -PassThru -NoNewWindow
+          Start-Sleep 20
+          $vivo = -not $p.HasExited
+          if ($vivo) { Stop-Process $p.Id -Force }
+          Get-Content "$d\out.log","$d\err.log"
+          if (-not $vivo) { throw "o playitd fechou sozinho (codigo $($p.ExitCode))" }
+          $txt = (Get-Content -Raw "$d\err.log") + (Get-Content -Raw "$d\out.log")
+          if ($txt -notmatch "(?i)secret|auth|api") { throw "o playitd nao falou com a API" }
