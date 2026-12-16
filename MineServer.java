@@ -7826,9 +7826,29 @@ public class MineServer extends JFrame {
             }
             if ("disabled".equals(st)) throw new IOException("o túnel está desativado no site do playit.gg ("
                     + txt(caminhoJson(achado, "alloc", "data", "reason")) + ")");
+            final String estado = st;
+            final int seg = tentativa * 3;
+            SwingUtilities.invokeLater(() -> tunelField.setText("esperando o playit.gg liberar o endereço (" + estado + ", " + seg + "s)..."));
+            if (tentativa % 10 == 9) {
+                log("Túnel: o playit.gg ainda não liberou o endereço (estado: " + estado + "). Esperando...");
+                anotarPlayit("tunnels/list: " + lista);
+            }
             Thread.sleep(3000);
         }
-        throw new IOException("o playit.gg demorou demais para liberar o endereço");
+        anotarPlayit("desisti; último túnel: " + achado);
+        throw new IOException("o playit.gg não liberou o endereço em 2 minutos (estado: "
+                + txt(caminhoJson(achado, "alloc", "status")) + "). Veja em playit.gg > Tunnels se o túnel aparece e se o seu e-mail está confirmado");
+    }
+
+    /** Guarda uma linha de diagnóstico do túnel em playit/fogueira-tunel.log. */
+    static void anotarPlayit(String linha) {
+        try {
+            PASTA_PLAYIT.mkdirs();
+            Files.write(new File(PASTA_PLAYIT, "fogueira-tunel.log").toPath(),
+                    (new java.util.Date() + "  " + linha + "\n").getBytes(StandardCharsets.UTF_8),
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (Exception ignored) {
+        }
     }
 
     /** Liga o túnel quando o servidor fica online. */
@@ -7841,6 +7861,7 @@ public class MineServer extends JFrame {
         new Thread(() -> {
             try {
                 File exe = agentePlayit();
+                SwingUtilities.invokeLater(() -> tunelField.setText("ligando o túnel: conferindo a conta do playit.gg..."));
                 String segredo = segredoPlayit();
                 Object run = apiPlayit("/agents/rundata", "{}", segredo);
                 String agenteId = txt(caminhoJson(run, "agent_id"));
@@ -7887,6 +7908,8 @@ public class MineServer extends JFrame {
                 Thread.sleep(1500);
                 if (!p.isAlive()) throw new IOException("o programa do playit.gg não abriu (código " + p.exitValue()
                         + "). Detalhes em " + logPlayit);
+                anotarPlayit("agente " + agenteId + " conta=" + conta);
+                SwingUtilities.invokeLater(() -> tunelField.setText("ligando o túnel: criando o endereço..."));
                 String java = garantirTunel(segredo, agenteId, "minecraft-java", "tcp", portaJava);
                 String br = null;
                 if (comBedrock) {
