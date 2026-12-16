@@ -2248,7 +2248,7 @@ public class MineServer extends JFrame {
                 try {
                     if (!p.waitFor(15, TimeUnit.SECONDS)) {
                         log("O servidor falhou ao abrir e ficou parado. Fechando para ver o que aconteceu...");
-                        p.destroyForcibly();
+                        matarArvore(p);
                     }
                 } catch (InterruptedException ignored) {
                 }
@@ -3111,25 +3111,50 @@ public class MineServer extends JFrame {
         if (p == null) return;
         log("> stop");
         enviar("stop");
-        definirStatus("Parando e salvando o mundo...");
+        // ainda carregando (ou travado na carga): não há mundo para salvar, então não precisa esperar muito
+        final int espera = online ? 40 : 8;
+        definirStatus(online ? "Parando e salvando o mundo..." : "Parando...");
         new Thread(() -> {
             try {
-                if (!p.waitFor(40, TimeUnit.SECONDS)) p.destroyForcibly();
+                if (!p.waitFor(espera, TimeUnit.SECONDS)) {
+                    log("O servidor não respondeu ao stop; fechando à força.");
+                    matarArvore(p);
+                }
             } catch (InterruptedException ignored) {
             }
-        }).start();
+        }, "parar").start();
     }
+
+    /** Fecha o servidor e qualquer processo filho dele (alguns carregadores abrem outro java por baixo). */
+    static void matarArvore(Process p) {
+        try {
+            p.descendants().forEach(ProcessHandle::destroyForcibly);
+        } catch (Exception ignored) {
+        }
+        p.destroyForcibly();
+    }
+
+    /** Fila de comandos para o servidor: escrever nunca trava a janela, mesmo se o servidor parou de ler. */
+    private final java.util.concurrent.ExecutorService filaComandos =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "comandos");
+                t.setDaemon(true);
+                return t;
+            });
 
     private void enviar(String comando) {
         Process p = servidor;
         if (p == null || !p.isAlive()) return;
-        try {
-            OutputStream os = p.getOutputStream();
-            os.write((comando + "\n").getBytes(StandardCharsets.UTF_8));
-            os.flush();
-        } catch (IOException e) {
-            log("Não consegui enviar o comando: " + e.getMessage());
-        }
+        filaComandos.execute(() -> {
+            if (!p.isAlive()) return;
+            try {
+                OutputStream os = p.getOutputStream();
+                os.write((comando + "\n").getBytes(StandardCharsets.UTF_8));
+                os.flush();
+            } catch (IOException e) {
+                log("Não consegui enviar o comando: " + e.getMessage());
+            }
+        });
     }
 
     private void enviarComando() {
@@ -3157,7 +3182,7 @@ public class MineServer extends JFrame {
             if (r != JOptionPane.YES_OPTION) return;
             enviar("stop");
             try {
-                if (!p.waitFor(30, TimeUnit.SECONDS)) p.destroyForcibly();
+                if (!p.waitFor(online ? 30 : 5, TimeUnit.SECONDS)) matarArvore(p);
             } catch (InterruptedException ignored) {
             }
         }
