@@ -1591,6 +1591,7 @@ public class MineServer extends JFrame {
                     if (mx.find()) modIdsComDependencia.add(mx.group(1));
                     Matcher mf = P_FRAME_CLIENTE.matcher(l);
                     if (mf.find()) jarsCulpados.add(mf.group(1));
+                    verificarFalhaDeCarga(p, l, dir);
                     java.util.concurrent.CountDownLatch espera = salvouLatch;
                     if (espera != null && l.contains("Saved the game")) espera.countDown();
                     if (l.contains("Done (")) {
@@ -2136,7 +2137,7 @@ public class MineServer extends JFrame {
             "torohealth", "entity_model_features", "entity_texture_features", "reforgium", "fastquit",
             "enhancedblockentities", "skinlayers3d", "3dskinlayers", "dynamicfps", "betterthirdperson",
             "distanthorizons", "controllable", "shouldersurfing", "colorwheel", "immediatelyfast", "sodiumdynamiclights", "lambdynamiclights", "indium",
-            "sodiumoptionsapi", "reessodiumoptions", "zume", "nvidium", "sodiumextra"
+            "sodiumoptionsapi", "reessodiumoptions", "zume", "nvidium", "sodiumextra", "windy", "presencefootsteps"
     };
 
     private final List<String> modsComErro = Collections.synchronizedList(new ArrayList<>());
@@ -2215,6 +2216,45 @@ public class MineServer extends JFrame {
             if (n.startsWith(p.replace("_", "")) || n.contains("minimap") || n.contains("shader")) return true;
         }
         return false;
+    }
+
+    private static final Pattern P_FALHOU_CARGA =
+            Pattern.compile("^\\s*(.+?) \\(([\\w.-]+)\\) has failed to load correctly");
+    private volatile String modQueFalhou;
+    private volatile boolean encerrandoTravado;
+
+    /**
+     * O Forge às vezes escreve "Failed to start the minecraft server" e fica parado sem fechar (sobram threads
+     * de mods). A Fogueira esperava para sempre. Agora anota qual mod falhou e, se o processo não fechar sozinho
+     * em 15 s, fecha ele para o diagnóstico de mods só de cliente aparecer.
+     */
+    private void verificarFalhaDeCarga(Process p, String linha, File dir) {
+        if (online) return;
+        String l = limparCores(linha);
+        Matcher m = P_FALHOU_CARGA.matcher(l);
+        if (m.find()) {
+            modQueFalhou = m.group(2);
+            return;
+        }
+        String id = modQueFalhou;
+        if (id != null && (l.contains("invalid dist DEDICATED_SERVER") || l.contains("net/minecraft/client/"))) {
+            modQueFalhou = null;
+            for (String j : jarsDoMod(new File(dir, "mods"), id)) if (!jarsCulpados.contains(j)) jarsCulpados.add(j);
+        }
+        if ((l.contains("Failed to start the minecraft server") || l.contains("LoadingFailedException"))
+                && !encerrandoTravado) {
+            encerrandoTravado = true;
+            new Thread(() -> {
+                try {
+                    if (!p.waitFor(15, TimeUnit.SECONDS)) {
+                        log("O servidor falhou ao abrir e ficou parado. Fechando para ver o que aconteceu...");
+                        matarArvore(p);
+                    }
+                } catch (InterruptedException ignored) {
+                }
+                encerrandoTravado = false;
+            }, "falha-de-carga").start();
+        }
     }
 
     private static final Pattern P_BLOCO_MOD = Pattern.compile("(?m)^-- Mod loading issue for: (\\S+) --$");
@@ -3071,25 +3111,50 @@ public class MineServer extends JFrame {
         if (p == null) return;
         log("> stop");
         enviar("stop");
-        definirStatus("Parando e salvando o mundo...");
+        // ainda carregando (ou travado na carga): não há mundo para salvar, então não precisa esperar muito
+        final int espera = online ? 40 : 8;
+        definirStatus(online ? "Parando e salvando o mundo..." : "Parando...");
         new Thread(() -> {
             try {
-                if (!p.waitFor(40, TimeUnit.SECONDS)) p.destroyForcibly();
+                if (!p.waitFor(espera, TimeUnit.SECONDS)) {
+                    log("O servidor não respondeu ao stop; fechando à força.");
+                    matarArvore(p);
+                }
             } catch (InterruptedException ignored) {
             }
-        }).start();
+        }, "parar").start();
     }
+
+    /** Fecha o servidor e qualquer processo filho dele (alguns carregadores abrem outro java por baixo). */
+    static void matarArvore(Process p) {
+        try {
+            p.descendants().forEach(ProcessHandle::destroyForcibly);
+        } catch (Exception ignored) {
+        }
+        p.destroyForcibly();
+    }
+
+    /** Fila de comandos para o servidor: escrever nunca trava a janela, mesmo se o servidor parou de ler. */
+    private final java.util.concurrent.ExecutorService filaComandos =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "comandos");
+                t.setDaemon(true);
+                return t;
+            });
 
     private void enviar(String comando) {
         Process p = servidor;
         if (p == null || !p.isAlive()) return;
-        try {
-            OutputStream os = p.getOutputStream();
-            os.write((comando + "\n").getBytes(StandardCharsets.UTF_8));
-            os.flush();
-        } catch (IOException e) {
-            log("Não consegui enviar o comando: " + e.getMessage());
-        }
+        filaComandos.execute(() -> {
+            if (!p.isAlive()) return;
+            try {
+                OutputStream os = p.getOutputStream();
+                os.write((comando + "\n").getBytes(StandardCharsets.UTF_8));
+                os.flush();
+            } catch (IOException e) {
+                log("Não consegui enviar o comando: " + e.getMessage());
+            }
+        });
     }
 
     private void enviarComando() {
@@ -3117,7 +3182,7 @@ public class MineServer extends JFrame {
             if (r != JOptionPane.YES_OPTION) return;
             enviar("stop");
             try {
-                if (!p.waitFor(30, TimeUnit.SECONDS)) p.destroyForcibly();
+                if (!p.waitFor(online ? 30 : 5, TimeUnit.SECONDS)) matarArvore(p);
             } catch (InterruptedException ignored) {
             }
         }
@@ -4631,7 +4696,7 @@ public class MineServer extends JFrame {
 
     // ================================================================== Fogueira: visual
 
-    static final String VERSAO_APP = "3.0.9";
+    static final String VERSAO_APP = "3.0.10";
     static final Color COR_FUNDO = new Color(0x14110F);
     static final Color COR_CARTAO = new Color(0x1E1916);
     static final Color COR_BORDA = new Color(0x342A23);
