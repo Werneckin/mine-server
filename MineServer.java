@@ -2080,7 +2080,7 @@ public class MineServer extends JFrame {
     private static final Pattern P_MIXIN = Pattern.compile("Mixin apply for mod (\\S+) failed");
     /** Frame de pilha numa classe ".client." de um jar: mod de cliente sendo carregado no servidor. */
     private static final Pattern P_FRAME_CLIENTE =
-            Pattern.compile("at [\\w.$]+\\.client\\.[\\w.$<>]+\\([^)]*\\) ~\\[([^\\]%!]+\\.jar)");
+            Pattern.compile("at (?:\\S+/)?[\\w.$]+\\.client\\.[\\w.$<>]+\\([^)]*\\) ~\\[([^\\]%!]+\\.jar)");
     private final List<String> jarsCulpados = Collections.synchronizedList(new ArrayList<>());
 
     /** Acha os .jar da pasta mods que declaram o mod com esse id (Forge: mods.toml; Fabric: fabric.mod.json). */
@@ -2092,7 +2092,8 @@ public class MineServer extends JFrame {
         Pattern pf = Pattern.compile("\"id\"\\s*:\\s*\"" + Pattern.quote(modId) + "\"");
         for (File j : jars) {
             try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(j)) {
-                ZipEntry e = z.getEntry("META-INF/mods.toml");
+                ZipEntry e = z.getEntry("META-INF/neoforge.mods.toml");
+                if (e == null) e = z.getEntry("META-INF/mods.toml");
                 boolean achou = false;
                 if (e != null) {
                     // só vale o bloco [[mods]] do próprio jar (nos blocos [[dependencies...]] ele é só citado)
@@ -2148,6 +2149,205 @@ public class MineServer extends JFrame {
         return false;
     }
 
+    private static final Pattern P_BLOCO_MOD = Pattern.compile("(?m)^-- Mod loading issue for: (\\S+) --$");
+    private static final Pattern P_MOD_FILE = Pattern.compile("(?im)^\\s*Mod file:\\s*(.+?\\.jar)\\s*$");
+    private static final Pattern P_FALHA_NOME = Pattern.compile("(?m)Failure message: (.+?) \\([\\w.-]+\\) has failed");
+    private static final Pattern P_FRAME_MODULO = Pattern.compile("^\\s*at TRANSFORMER/([\\w.-]+)@");
+    private static final Pattern P_MIXIN_DE = Pattern.compile("from mod ([\\w.-]+)");
+
+    /**
+     * Lê os blocos "-- Mod loading issue for: X --" do crash report (NeoForge/Forge) e devolve os jars culpados
+     * por carregar coisa de cliente no servidor (jar -> nome do mod). Se o erro aconteceu dentro de um mixin de
+     * OUTRO mod (ex.: um addon que mexe no FTB Library), o culpado é esse outro mod, não a vítima.
+     */
+    static Map<String, String> culpadosDoCrash(String texto, File modsDir) {
+        Map<String, String> r = new LinkedHashMap<>();
+        if (texto == null) return r;
+        Matcher m = P_BLOCO_MOD.matcher(texto);
+        List<int[]> blocos = new ArrayList<>();
+        List<String> ids = new ArrayList<>();
+        while (m.find()) {
+            blocos.add(new int[]{m.start(), m.end()});
+            ids.add(m.group(1));
+        }
+        for (int i = 0; i < blocos.size(); i++) {
+            int fim = i + 1 < blocos.size() ? blocos.get(i + 1)[0] : texto.length();
+            int sys = texto.indexOf("\n-- ", blocos.get(i)[1]);
+            if (sys > 0 && sys < fim) fim = sys;
+            String bloco = texto.substring(blocos.get(i)[1], fim);
+            boolean cliente = bloco.contains("invalid dist DEDICATED_SERVER") || bloco.contains("net/minecraft/client/")
+                    || bloco.contains("is only present on the client");
+            if (!cliente) continue;
+            String id = ids.get(i);
+            // procura um mixin de outro mod entre o erro e o primeiro frame do próprio mod
+            String outro = null;
+            int st = bloco.lastIndexOf("Stacktrace:");
+            if (st >= 0) {
+                for (String l : bloco.substring(st).split("\n")) {
+                    Matcher mm = P_FRAME_MODULO.matcher(l);
+                    if (!mm.find()) continue;
+                    if (mm.group(1).equals(id)) break;
+                    Matcher mx = P_MIXIN_DE.matcher(l);
+                    while (mx.find()) {
+                        if (!mx.group(1).equals(id) && !mx.group(1).equals(mm.group(1))) {
+                            outro = mx.group(1);
+                            break;
+                        }
+                    }
+                    if (outro != null) break;
+                }
+            }
+            if (outro != null && modsDir != null) {
+                List<String> js = jarsDoMod(modsDir, outro);
+                if (!js.isEmpty()) {
+                    for (String j : js) r.putIfAbsent(j, outro);
+                    continue;
+                }
+            }
+            Matcher mf = P_MOD_FILE.matcher(bloco);
+            if (!mf.find()) continue;
+            String jar = mf.group(1).replace('\\', '/');
+            jar = jar.substring(jar.lastIndexOf('/') + 1);
+            Matcher mn = P_FALHA_NOME.matcher(bloco);
+            r.putIfAbsent(jar, mn.find() ? mn.group(1) : id);
+        }
+        return r;
+    }
+
+    /** sha1 -> "client" | "server" | "both" | "?" (lado dos mods segundo o Modrinth), guardado entre execuções. */
+    private static final File CACHE_LADOS = new File(System.getProperty("user.home"),
+            ".servidor-minecraft" + File.separator + "lados-dos-mods.properties");
+
+    /**
+     * Pergunta ao Modrinth (pelo hash do arquivo) quais mods da pasta não rodam em servidor
+     * (server_side = "unsupported"). Sem internet ou mod fora do Modrinth: não marca nada.
+     */
+    @SuppressWarnings("unchecked")
+    private Set<String> soClienteModrinth(File[] jars) {
+        Set<String> r = new HashSet<>();
+        Properties cache = new Properties();
+        if (CACHE_LADOS.isFile()) {
+            try (InputStream in = new FileInputStream(CACHE_LADOS)) {
+                cache.load(in);
+            } catch (IOException ignored) {
+            }
+        }
+        Map<String, String> hashDe = new LinkedHashMap<>(); // jar -> sha1
+        List<String> faltam = new ArrayList<>();
+        for (File j : jars) {
+            String chave = j.getName() + "|" + j.length() + "|" + j.lastModified();
+            try {
+                String[] c = cacheHashMods.get(chave);
+                if (c == null) {
+                    c = new String[]{sha1(j)};
+                    cacheHashMods.put(chave, c);
+                }
+                hashDe.put(j.getName(), c[0]);
+                if (cache.getProperty(c[0]) == null) faltam.add(c[0]);
+            } catch (Exception ignored) {
+            }
+        }
+        if (!faltam.isEmpty()) {
+            try {
+                StringBuilder body = new StringBuilder("{\"algorithm\":\"sha1\",\"hashes\":[");
+                for (int i = 0; i < faltam.size(); i++) body.append(i > 0 ? "," : "").append('"').append(faltam.get(i)).append('"');
+                body.append("]}");
+                HttpResponse<String> resp = http.send(HttpRequest.newBuilder(URI.create("https://api.modrinth.com/v2/version_files"))
+                        .header("User-Agent", UA).header("Content-Type", "application/json")
+                        .timeout(Duration.ofSeconds(15))
+                        .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), HttpResponse.BodyHandlers.ofString());
+                Map<String, String> projDe = new HashMap<>(); // sha1 -> project_id
+                if (resp.statusCode() / 100 == 2) {
+                    Object o = lerJson(resp.body());
+                    if (o instanceof Map) {
+                        for (Map.Entry<String, Object> e : ((Map<String, Object>) o).entrySet()) {
+                            String pid = txt(caminhoJson(e.getValue(), "project_id"));
+                            if (pid != null) projDe.put(e.getKey(), pid);
+                        }
+                    }
+                    Map<String, String> lado = new HashMap<>(); // project_id -> lado
+                    List<String> pids = new ArrayList<>(new LinkedHashSet<>(projDe.values()));
+                    for (int ini = 0; ini < pids.size(); ini += 100) {
+                        StringBuilder sb = new StringBuilder("[");
+                        for (String id : pids.subList(ini, Math.min(pids.size(), ini + 100)))
+                            sb.append(sb.length() > 1 ? "," : "").append('"').append(id).append('"');
+                        sb.append("]");
+                        Object ps = lerJson(baixarTextoUa("https://api.modrinth.com/v2/projects?ids="
+                                + URLEncoder.encode(sb.toString(), StandardCharsets.UTF_8)));
+                        if (ps instanceof List) {
+                            for (Object p : (List<Object>) ps) {
+                                String srv = txt(caminhoJson(p, "server_side"));
+                                String cli = txt(caminhoJson(p, "client_side"));
+                                lado.put(txt(caminhoJson(p, "id")), "unsupported".equals(srv) ? "client"
+                                        : "unsupported".equals(cli) ? "server" : "both");
+                            }
+                        }
+                    }
+                    for (String h : faltam) {
+                        String pid = projDe.get(h);
+                        cache.setProperty(h, pid == null ? "?" : lado.getOrDefault(pid, "?"));
+                    }
+                    CACHE_LADOS.getParentFile().mkdirs();
+                    try (OutputStream out = new FileOutputStream(CACHE_LADOS)) {
+                        cache.store(out, "Lado dos mods segundo o Modrinth (sha1 = client/server/both/?)");
+                    }
+                }
+            } catch (Exception e) {
+                log("Não consegui consultar o Modrinth para separar os mods de cliente (" + e.getMessage() + ").");
+            }
+        }
+        for (Map.Entry<String, String> e : hashDe.entrySet())
+            if ("client".equals(cache.getProperty(e.getValue()))) r.add(e.getKey());
+        return r;
+    }
+
+    /** ids dos mods declarados num jar (neoforge.mods.toml / mods.toml / fabric.mod.json). */
+    private static List<String> idsDoJar(File jar) {
+        List<String> r = new ArrayList<>();
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(jar)) {
+            for (String n : new String[]{"META-INF/neoforge.mods.toml", "META-INF/mods.toml"}) {
+                ZipEntry e = z.getEntry(n);
+                if (e == null) continue;
+                for (String seg : lerTexto(z, e).split("(?=\\[\\[)")) {
+                    if (!seg.startsWith("[[mods]]")) continue;
+                    Matcher m = Pattern.compile("modId\\s*=\\s*[\"']([^\"']+)[\"']").matcher(seg);
+                    if (m.find()) r.add(m.group(1));
+                }
+                return r;
+            }
+            ZipEntry e = z.getEntry("fabric.mod.json");
+            if (e != null) {
+                Matcher m = Pattern.compile("\"id\"\\s*:\\s*\"([^\"]+)\"").matcher(lerTexto(z, e));
+                if (m.find()) r.add(m.group(1));
+            }
+        } catch (Exception ignored) {
+        }
+        return r;
+    }
+
+    /** Algum mod que vai pro servidor exige (fora do lado cliente) um destes ids? Então ele precisa ficar. */
+    private static Set<String> idsExigidosPeloServidor(Collection<File> jars) {
+        Set<String> r = new HashSet<>();
+        Pattern pid = Pattern.compile("modId\\s*=\\s*[\"']([^\"']+)[\"']");
+        for (File j : jars) {
+            try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(j)) {
+                ZipEntry e = z.getEntry("META-INF/neoforge.mods.toml");
+                if (e == null) e = z.getEntry("META-INF/mods.toml");
+                if (e == null) continue;
+                for (String seg : lerTexto(z, e).split("(?=\\[\\[)")) {
+                    if (!seg.startsWith("[[dependencies")) continue;
+                    String s = seg.replace(" ", "");
+                    boolean obrig = s.contains("mandatory=true") || s.contains("type=\"required\"") || s.contains("type='required'");
+                    boolean soCli = s.contains("side=\"CLIENT\"") || s.contains("side='CLIENT'");
+                    Matcher m = pid.matcher(seg);
+                    if (obrig && !soCli && m.find()) r.add(m.group(1));
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return r;
+    }
+
     /** Deixa a pasta mods do servidor igual à do jogo (menos os mods só de cliente). */
     private void copiarMods(File dir, String modsDir, boolean pularCliente) throws IOException {
         File origem = new File(modsDir);
@@ -2168,8 +2368,25 @@ public class MineServer extends JFrame {
         Set<String> mantidos = new HashSet<>();
         List<String> pulados = new ArrayList<>();
         int copiados = 0;
+        Set<String> cliente = new HashSet<>();
+        if (pularCliente) {
+            for (File f : jars) if (soCliente(f.getName()) || soClienteFabric(f)) cliente.add(f.getName());
+            Set<String> modrinth = soClienteModrinth(jars);
+            if (!modrinth.isEmpty()) {
+                // não tira um mod que outro mod do servidor exige
+                List<File> resto = new ArrayList<>();
+                for (File f : jars) if (!cliente.contains(f.getName()) && !modrinth.contains(f.getName())) resto.add(f);
+                Set<String> exigidos = idsExigidosPeloServidor(resto);
+                for (File f : jars) {
+                    if (!modrinth.contains(f.getName())) continue;
+                    boolean precisa = false;
+                    for (String id : idsDoJar(f)) if (exigidos.contains(id)) precisa = true;
+                    if (!precisa) cliente.add(f.getName());
+                }
+            }
+        }
         for (File f : jars) {
-            if (ignorados.contains(f.getName()) || (pularCliente && (soCliente(f.getName()) || soClienteFabric(f)))) {
+            if (ignorados.contains(f.getName()) || cliente.contains(f.getName())) {
                 pulados.add(f.getName());
                 continue;
             }
@@ -2199,6 +2416,7 @@ public class MineServer extends JFrame {
     }
 
     private void servidorEncerrado(int codigo) {
+        boolean codigoCrash = false;
         pararTimerBackup();
         final int pa = portaAberta;
         portaAberta = -1;
@@ -2219,7 +2437,11 @@ public class MineServer extends JFrame {
             new Thread(() -> Upnp.fechar(pb, "UDP"), "upnp-fechar-udp").start();
         }
         log("Servidor encerrado (código " + codigo + " / 0x" + Integer.toHexString(codigo).toUpperCase() + ").");
-        if (codigo != 0 && System.currentTimeMillis() - inicioMs < 60_000) {
+        if (codigo == 0 && System.currentTimeMillis() - inicioMs < 60_000 && dirAtual != null) {
+            File[] crs = new File(dirAtual, "crash-reports").listFiles((d, n) -> n.endsWith(".txt"));
+            if (crs != null) for (File f : crs) if (f.lastModified() >= inicioMs - 5000) codigoCrash = true;
+        }
+        if ((codigo != 0 || codigoCrash) && System.currentTimeMillis() - inicioMs < 60_000) {
             log("O servidor fechou logo depois de iniciar. Leia as linhas acima deste aviso: a causa "
                     + "(mod incompatível, Java errado, pouca memória, porta ocupada) aparece lá.");
         }
@@ -2260,15 +2482,36 @@ public class MineServer extends JFrame {
                 for (String jar : jarsDoMod(new File(dirServ, "mods"), id))
                     if (!culpados.contains(jar)) culpados.add(jar);
         }
+        // NeoForge 1.20.5+ / Forge: o crash report diz exatamente quais mods carregaram coisa de cliente
+        Map<String, String> doCrash = new LinkedHashMap<>();
+        boolean crashNovo = false;
+        if (dirServ != null) {
+            File[] crs = new File(dirServ, "crash-reports").listFiles((d, n) -> n.endsWith(".txt"));
+            if (crs != null) for (File f : crs) if (f.lastModified() >= inicioMs - 5000) crashNovo = true;
+            for (Map.Entry<String, String> e : culpadosDoCrash(textoDoCrash(dirServ), new File(dirServ, "mods")).entrySet())
+                if (new File(dirServ, "mods/" + e.getKey()).isFile()) doCrash.put(e.getKey(), e.getValue());
+        }
+        if (!doCrash.isEmpty()) {
+            culpados = new ArrayList<>(doCrash.keySet());
+            if (dirServ != null)
+                for (String id : semDependencia)
+                    for (String jar : jarsDoMod(new File(dirServ, "mods"), id))
+                        if (!culpados.contains(jar)) culpados.add(jar);
+        }
         if (!culpados.isEmpty()) falhos = culpados;
-        if (falhos.isEmpty() && codigo != 0) explicarCrash(codigo, dirServ);
+        if (falhos.isEmpty() && (codigo != 0 || crashNovo)) explicarCrash(codigo, dirServ);
+        if (!falhos.isEmpty() && dirServ != null) {
+            for (String j : falhos) log("Mod com erro no servidor: " + j + (doCrash.containsKey(j) ? " (" + doCrash.get(j) + ")" : ""));
+        }
         if (!falhos.isEmpty() && dirServ != null && AUTOTESTE == null) {
+            List<String> linhas = new ArrayList<>();
+            for (String j : falhos) linhas.add("• " + (doCrash.containsKey(j) ? doCrash.get(j) + "   (" + j + ")" : j));
             int r = JOptionPane.showConfirmDialog(this,
-                    "Estes mods falharam ao carregar no servidor (geralmente são mods só de cliente,\n"
-                            + "como visuais e minimapas):\n\n" + String.join("\n", falhos)
-                            + "\n\nRemover do servidor e tentar de novo?\n"
-                            + "(Quem entrar continua podendo usá-los no próprio jogo.)",
-                    "Mods com erro", JOptionPane.YES_NO_OPTION);
+                    "Estes mods só funcionam no jogo (visuais, músicas, menus) e impediram o servidor de abrir:\n\n"
+                            + String.join("\n", linhas)
+                            + "\n\nTirar do servidor e tentar de novo?\n"
+                            + "(Eles continuam no seu jogo e no dos amigos; só o servidor não carrega.)",
+                    "Mods só de cliente", JOptionPane.YES_NO_OPTION);
             if (r == JOptionPane.YES_OPTION) {
                 ignorarMods(dirServ, falhos);
                 iniciar();
@@ -4278,7 +4521,7 @@ public class MineServer extends JFrame {
 
     // ================================================================== Fogueira: visual
 
-    static final String VERSAO_APP = "3.0.4";
+    static final String VERSAO_APP = "3.0.5";
     static final Color COR_FUNDO = new Color(0x14110F);
     static final Color COR_CARTAO = new Color(0x1E1916);
     static final Color COR_BORDA = new Color(0x342A23);
@@ -7810,7 +8053,7 @@ public class MineServer extends JFrame {
             for (File f : crs) {
                 if (f.lastModified() >= inicioMs - 5000) {
                     try {
-                        sb.append(Files.readString(f.toPath(), StandardCharsets.UTF_8)).append('\n');
+                        sb.append(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)).append('\n');
                     } catch (Exception ignored) {
                     }
                 }
