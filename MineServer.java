@@ -4521,7 +4521,7 @@ public class MineServer extends JFrame {
 
     // ================================================================== Fogueira: visual
 
-    static final String VERSAO_APP = "3.0.6";
+    static final String VERSAO_APP = "3.0.7";
     static final Color COR_FUNDO = new Color(0x14110F);
     static final Color COR_CARTAO = new Color(0x1E1916);
     static final Color COR_BORDA = new Color(0x342A23);
@@ -7347,6 +7347,33 @@ public class MineServer extends JFrame {
         return l;
     }
 
+    /** Descobre a última versão sem a API do GitHub: segue o link /releases/latest e lê as notas do repositório. */
+    static Lancamento lancamentoSemApi(String repo) throws Exception {
+        HttpClient semRedirecionar = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER)
+                .connectTimeout(Duration.ofSeconds(15)).build();
+        String base = System.getProperty("mineserver.site.github", "https://github.com") + "/" + repo;
+        HttpResponse<Void> r = semRedirecionar.send(HttpRequest.newBuilder(URI.create(base + "/releases/latest"))
+                .header("User-Agent", UA).timeout(Duration.ofSeconds(20)).build(), HttpResponse.BodyHandlers.discarding());
+        String destino = r.headers().firstValue("Location").orElse("");
+        Matcher m = Pattern.compile("/releases/tag/([^/?#]+)").matcher(destino);
+        if (r.statusCode() / 100 != 3 || !m.find()) throw new IOException("HTTP " + r.statusCode());
+        String tag = java.net.URLDecoder.decode(m.group(1), StandardCharsets.UTF_8);
+        Lancamento l = new Lancamento();
+        l.versao = tag.replaceFirst("^[vV]", "").trim();
+        l.pagina = base + "/releases/tag/" + m.group(1);
+        l.urlJar = base + "/releases/download/" + m.group(1) + "/MineServer.jar";
+        try {
+            HttpResponse<String> n = semRedirecionar.send(HttpRequest.newBuilder(URI.create(
+                            System.getProperty("mineserver.raw.github", "https://raw.githubusercontent.com")
+                                    + "/" + repo + "/" + m.group(1) + "/notas/" + m.group(1) + ".md"))
+                    .header("User-Agent", UA).timeout(Duration.ofSeconds(20)).build(),
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (n.statusCode() == 200) l.notas = n.body();
+        } catch (Exception ignored) {
+        }
+        return l;
+    }
+
     /** Confere se há versão nova. manual=true: avisa também quando já está atualizado ou deu erro. */
     private void procurarAtualizacao(boolean manual) {
         String repo = repoAtualizacao();
@@ -7365,9 +7392,16 @@ public class MineServer extends JFrame {
                                         + "/repos/" + repo + "/releases/latest"))
                         .header("User-Agent", UA).header("Accept", "application/vnd.github+json")
                         .timeout(Duration.ofSeconds(20)).build(), HttpResponse.BodyHandlers.ofString());
-                if (r.statusCode() == 404) throw new IOException("nenhuma versão publicada ainda");
-                if (r.statusCode() / 100 != 2) throw new IOException("HTTP " + r.statusCode());
-                Lancamento l = lerLancamento(lerJson(r.body()));
+                Lancamento l;
+                if (r.statusCode() == 403 || r.statusCode() == 429) {
+                    // Limite de consultas do GitHub (60 por hora por IP; com IP compartilhado acaba rápido).
+                    // Lê a versão pela página normal, que não tem esse limite.
+                    l = lancamentoSemApi(repo);
+                } else {
+                    if (r.statusCode() == 404) throw new IOException("nenhuma versão publicada ainda");
+                    if (r.statusCode() / 100 != 2) throw new IOException("HTTP " + r.statusCode());
+                    l = lerLancamento(lerJson(r.body()));
+                }
                 if (l == null) throw new IOException("resposta inesperada");
                 boolean nova = compararVersoes(l.versao, VERSAO_APP) > 0;
                 SwingUtilities.invokeLater(() -> {
