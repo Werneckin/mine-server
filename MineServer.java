@@ -4521,7 +4521,7 @@ public class MineServer extends JFrame {
 
     // ================================================================== Fogueira: visual
 
-    static final String VERSAO_APP = "3.0.5";
+    static final String VERSAO_APP = "3.0.6";
     static final Color COR_FUNDO = new Color(0x14110F);
     static final Color COR_CARTAO = new Color(0x1E1916);
     static final Color COR_BORDA = new Color(0x342A23);
@@ -7706,8 +7706,10 @@ public class MineServer extends JFrame {
         String[] nomes;
         File exe;
         if (so.contains("win")) {
-            nomes = new String[]{"playit-windows-x86_64-signed.exe", "playit-windows-x86_64.exe"};
-            exe = new File(PASTA_PLAYIT, "playit.exe");
+            // A partir do playit 2.x o "playit.exe" é só a tela; quem leva as conexões é o playitd.
+            nomes = new String[]{"playitd-windows-x86_64.exe"};
+            exe = new File(PASTA_PLAYIT, "playitd.exe");
+            new File(PASTA_PLAYIT, "playit.exe").delete();
         } else if (so.contains("linux")) {
             nomes = new String[]{arm ? "playit-linux-aarch64" : "playit-linux-amd64"};
             exe = new File(PASTA_PLAYIT, "playitd");
@@ -7812,33 +7814,45 @@ public class MineServer extends JFrame {
                 if ("email-not-verified".equals(conta)) log("Túnel: confirme o seu e-mail no playit.gg (veja a caixa de entrada).");
                 if (agenteId == null) throw new IOException("o playit.gg não informou o agente");
                 // Liga o programa do playit (é ele que leva as conexões até o servidor).
+                // Roda o próprio serviço do playit (playitd) com o segredo num arquivo nosso, sem
+                // depender de serviço instalado no Windows nem de janela.
+                File tomlNosso = new File(PASTA_PLAYIT, "playit.toml");
+                Files.write(tomlNosso.toPath(), ("secret_key = \"" + segredo + "\"\n").getBytes(StandardCharsets.UTF_8));
                 List<String> cmd = new ArrayList<>();
                 cmd.add(exe.getAbsolutePath());
-                if (ehWindows()) {
-                    cmd.add("-s");
-                } else {
-                    cmd.add("--secret");
-                    cmd.add(segredo);
-                    cmd.add("--socket-path");
-                    cmd.add(new File(PASTA_PLAYIT, "playitd.sock").getAbsolutePath());
-                }
+                cmd.add("--secret-path");
+                cmd.add(tomlNosso.getAbsolutePath());
+                cmd.add("--socket-path");
+                cmd.add(ehWindows() ? "\\\\.\\pipe\\fogueira-playit-" + ProcessHandle.current().pid()
+                        : new File(PASTA_PLAYIT, "playitd.sock").getAbsolutePath());
                 if (servidor == null) return;
                 ProcessBuilder pb = new ProcessBuilder(cmd).directory(PASTA_PLAYIT).redirectErrorStream(true);
+                pb.environment().put("PLAYIT_LOG", "info");
                 Process p = pb.start();
                 p.getOutputStream().close();
                 tunelProc = p;
+                File logPlayit = new File(PASTA_PLAYIT, "playit.log");
                 Thread leitor = new Thread(() -> {
-                    try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+                    try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
+                         PrintWriter w = new PrintWriter(new OutputStreamWriter(new FileOutputStream(logPlayit), StandardCharsets.UTF_8), true)) {
                         String l;
                         while ((l = r.readLine()) != null) {
                             String s = l.replaceAll("\u001B\\[[0-9;]*m", "");
-                            if (s.contains("ERROR") || s.contains("WARN")) log("[playit] " + s.trim());
+                            w.println(s);
+                            if (s.contains("ERROR") || s.contains("WARN") || s.contains("error:")) log("[playit] " + s.trim());
                         }
                     } catch (IOException ignored) {
+                    }
+                    if (tunelProc == p) {
+                        int cod = p.isAlive() ? 0 : p.exitValue();
+                        log("Túnel: o programa do playit.gg fechou sozinho (código " + cod + "). Detalhes em " + logPlayit);
                     }
                 }, "playit-saida");
                 leitor.setDaemon(true);
                 leitor.start();
+                Thread.sleep(1500);
+                if (!p.isAlive()) throw new IOException("o programa do playit.gg não abriu (código " + p.exitValue()
+                        + "). Detalhes em " + logPlayit);
                 String java = garantirTunel(segredo, agenteId, "minecraft-java", "tcp", portaJava);
                 String br = null;
                 if (comBedrock) {
