@@ -4521,7 +4521,7 @@ public class MineServer extends JFrame {
 
     // ================================================================== Fogueira: visual
 
-    static final String VERSAO_APP = "3.0.7";
+    static final String VERSAO_APP = "3.0.8";
     static final Color COR_FUNDO = new Color(0x14110F);
     static final Color COR_CARTAO = new Color(0x1E1916);
     static final Color COR_BORDA = new Color(0x342A23);
