@@ -1499,6 +1499,7 @@ public class MineServer extends JFrame {
             copiarMods(dir, modsDir, pularCliente);
             copiarConfigsDoPack(dir, modsDir);
             if (bedrockAtivo) instalarGeyserMod(dir, tipoServ, versao);
+            prepararSkins(dir, tipoServ, versao, pirataChk.isSelected());
         } else {
             dir = new File(pastaBase, bedrockAtivo ? versao + "-paper" : versao);
             if (!dir.exists() && !dir.mkdirs()) throw new IOException("Não consegui criar a pasta " + dir);
@@ -1545,14 +1546,13 @@ public class MineServer extends JFrame {
                     "Porta alterada", JOptionPane.WARNING_MESSAGE));
         }
         configurarPorta(dir, porta);
+        otimizarProps(dir, usarForge);
 
         List<String> cmd = new ArrayList<>();
         cmd.add(javaBin);
         cmd.add("-Xms" + Math.min(ram, ram >= 6144 ? 3072 : 1024) + "M");
         cmd.add("-Xmx" + ram + "M");
-        cmd.add("-XX:+UseG1GC");
-        cmd.add("-XX:+ParallelRefProcEnabled");
-        cmd.add("-XX:MaxGCPauseMillis=200");
+        cmd.addAll(flagsDesempenho(ram));
         if (usarForge && ram < 6144) {
             log("AVISO: " + ram + " MB de RAM é pouco para um modpack grande. Com pouca memória o servidor "
                     + "engasga, chunks não carregam e ele pode travar. Recomendado: " + ramSugerida()
@@ -1579,7 +1579,7 @@ public class MineServer extends JFrame {
                 String linha;
                 while ((linha = r.readLine()) != null) {
                     final String l = linha;
-                    if (!capturarHelp(l) && !capturarMonitor(l)) log(l);
+                    if (!capturarHelp(l) && !capturarMonitor(l) && !capturarLista(l)) log(l);
                     guardarLinha(l);
                     verificarAtraso(l);
                     analisarLinha(l);
@@ -1940,9 +1940,15 @@ public class MineServer extends JFrame {
 
     /** Mods que o próprio app colocou no servidor (Geyser etc.): não são apagados ao sincronizar a pasta mods. */
     private static Set<String> modsDoApp(File dir) {
+        Set<String> s = listaMods(dir, "mods-do-app.txt");
+        s.addAll(listaMods(dir, "mods-skin.txt"));
+        return s;
+    }
+
+    private static Set<String> listaMods(File dir, String arquivo) {
         Set<String> s = new LinkedHashSet<>();
         try {
-            Path p = dir.toPath().resolve("mods-do-app.txt");
+            Path p = dir.toPath().resolve(arquivo);
             if (Files.exists(p)) {
                 for (String l : Files.readAllLines(p, StandardCharsets.UTF_8)) if (!l.isBlank()) s.add(l.trim());
             }
@@ -1952,11 +1958,73 @@ public class MineServer extends JFrame {
     }
 
     private void removerModsDoApp(File dir) {
-        Set<String> s = modsDoApp(dir);
+        Set<String> s = listaMods(dir, "mods-do-app.txt");
         if (s.isEmpty()) return;
         for (String n : s) new File(dir, "mods/" + n).delete();
         new File(dir, "mods-do-app.txt").delete();
         log("Bedrock desligado: Geyser e Floodgate removidos deste servidor.");
+    }
+
+    /**
+     * Com online-mode=false o servidor não pega as skins da Mojang e todo mundo vira Steve/Alex.
+     * O SkinRestorer (só no servidor, ninguém precisa instalar) busca a skin pelo nome e manda para todos.
+     * Nunca impede o servidor de abrir.
+     */
+    private void prepararSkins(File dir, int tipoServ, String mc, boolean pirata) {
+        File mods = new File(dir, "mods");
+        Set<String> antigos = listaMods(dir, "mods-skin.txt");
+        Path lista = dir.toPath().resolve("mods-skin.txt");
+        try {
+            if (!pirata) {
+                for (String a : antigos) new File(mods, a).delete();
+                Files.deleteIfExists(lista);
+                return;
+            }
+            File[] jars = mods.listFiles((d, n) -> n.toLowerCase(Locale.ROOT).endsWith(".jar"));
+            if (jars != null) {
+                for (File j : jars) {
+                    String n = j.getName().toLowerCase(Locale.ROOT);
+                    if (!antigos.contains(j.getName()) && (n.startsWith("skinrestorer") || n.startsWith("skinsrestorer"))) {
+                        log("Skins: seu modpack já tem um mod de skins (" + j.getName() + ").");
+                        return;
+                    }
+                }
+            }
+            if (!jarsDoMod(mods, "skinrestorer").stream().allMatch(antigos::contains)) {
+                log("Skins: seu modpack já tem o SkinRestorer.");
+                return;
+            }
+            String loader = tipoServ == 1 ? "forge" : tipoServ == 2 ? "neoforge" : "fabric";
+            if (tipoServ == 3 && jarsDoMod(mods, "fabric-api").isEmpty()) {
+                log("Skins: para mostrar as skins no Fabric, coloque o Fabric API nos seus mods.");
+                return;
+            }
+            String[] arq = arquivoModrinth(lerJson(baixarTextoUa(urlModrinth("skinrestorer", loader, mc))));
+            if (arq == null) {
+                log("Skins: o mod SkinRestorer não existe para " + TIPOS[tipoServ] + " " + mc
+                        + ". Quem usa Minecraft não original vai aparecer com skin padrão.");
+                return;
+            }
+            File f = new File(mods, arq[1]);
+            if (!f.isFile()) {
+                log("Skins: baixando o SkinRestorer (" + arq[1] + ") para as skins aparecerem no modo não original...");
+                baixarArquivo(arq[0], f);
+                if (arq[2] != null && !sha1(f).equalsIgnoreCase(arq[2])) {
+                    f.delete();
+                    log("Skins: o download veio corrompido; tento de novo na próxima vez.");
+                    return;
+                }
+            }
+            for (String a : antigos) if (!a.equals(arq[1])) new File(mods, a).delete();
+            Files.writeString(lista, arq[1]);
+            log("Skins: SkinRestorer ativo. Cada jogador aparece com a skin da conta original que tem o mesmo nome. "
+                    + "Para trocar, o jogador digita no chat: /skin set mojang <nome> (ou /skin set web classic <link da imagem>).");
+        } catch (Exception e) {
+            boolean temVelho = false;
+            for (String a : antigos) if (new File(mods, a).isFile()) temVelho = true;
+            log("Skins: não consegui consultar o SkinRestorer (" + e.getMessage() + ")"
+                    + (temVelho ? "; usando o que já está instalado." : ". O servidor abre mesmo assim."));
+        }
     }
 
     private static String urlModrinth(String slug, String loader, String mc) {
@@ -1988,7 +2056,7 @@ public class MineServer extends JFrame {
         String nomeC = tipoServ == 2 ? "NeoForge" : "Fabric";
         File mods = new File(dir, "mods");
         mods.mkdirs();
-        Set<String> antigos = modsDoApp(dir);
+        Set<String> antigos = listaMods(dir, "mods-do-app.txt");
         Set<String> novos = new LinkedHashSet<>();
         String[][] itens = tipoServ == 3
                 ? new String[][]{{"Geyser", "geyser"}, {"Floodgate", "floodgate"}, {"Fabric API", "fabric-api"}}
@@ -2578,6 +2646,48 @@ public class MineServer extends JFrame {
         });
         if (!ok[0]) throw new IOException("É preciso aceitar o EULA do Minecraft para abrir o servidor.");
         Files.writeString(eula.toPath(), "eula=true\n");
+    }
+
+    /**
+     * Ajustes de memória da JVM bem conhecidos para servidores de Minecraft (flags do Aikar, sem AlwaysPreTouch,
+     * que reservaria toda a RAM de uma vez). Menos travadinhas de coleta de lixo com muitos mods.
+     */
+    static List<String> flagsDesempenho(int ramMb) {
+        boolean grande = ramMb > 12 * 1024;
+        return List.of("-XX:+UseG1GC", "-XX:+ParallelRefProcEnabled", "-XX:MaxGCPauseMillis=200",
+                "-XX:+UnlockExperimentalVMOptions", "-XX:+DisableExplicitGC",
+                "-XX:G1NewSizePercent=" + (grande ? 40 : 30), "-XX:G1MaxNewSizePercent=" + (grande ? 50 : 40),
+                "-XX:G1HeapRegionSize=" + (grande ? "16M" : "8M"), "-XX:G1ReservePercent=" + (grande ? 15 : 20),
+                "-XX:G1HeapWastePercent=5", "-XX:G1MixedGCCountTarget=4",
+                "-XX:InitiatingHeapOccupancyPercent=" + (grande ? 20 : 15), "-XX:G1MixedGCLiveThresholdPercent=90",
+                "-XX:SurvivorRatio=32", "-XX:+PerfDisableSharedMem", "-XX:MaxTenuringThreshold=1");
+    }
+
+    /**
+     * server.properties mais leve para modpack: grava chunks sem esperar o disco, não derruba o servidor num pico
+     * de lag (o "watchdog" mata depois de 60 s) e, se a distância ainda está no padrão 10, usa 8 de visão e 6 de
+     * simulação (o que mais pesa com centenas de mods). Valores que o dono mudou não são tocados.
+     */
+    private void otimizarProps(File dir, boolean modpack) {
+        try {
+            Map<String, String> m = new LinkedHashMap<>();
+            m.put("sync-chunk-writes", "false");
+            if (modpack) {
+                m.put("max-tick-time", "-1");
+                Properties atual = new Properties();
+                File sp = new File(dir, "server.properties");
+                if (sp.isFile()) try (Reader r = new InputStreamReader(new FileInputStream(sp), StandardCharsets.ISO_8859_1)) {
+                    atual.load(r);
+                }
+                if ("10".equals(atual.getProperty("view-distance", "10"))) m.put("view-distance", "8");
+                if ("10".equals(atual.getProperty("simulation-distance", "10"))) m.put("simulation-distance", "6");
+            }
+            atualizarProps(dir, m);
+            log("Otimizações: " + String.join(", ", m.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue())
+                    .collect(Collectors.toList())) + ".");
+        } catch (IOException e) {
+            log("Não consegui aplicar as otimizações no server.properties: " + e.getMessage());
+        }
     }
 
     private void configurarPorta(File dir, int porta) throws IOException {
@@ -4521,7 +4631,7 @@ public class MineServer extends JFrame {
 
     // ================================================================== Fogueira: visual
 
-    static final String VERSAO_APP = "3.0.8";
+    static final String VERSAO_APP = "3.0.9";
     static final Color COR_FUNDO = new Color(0x14110F);
     static final Color COR_CARTAO = new Color(0x1E1916);
     static final Color COR_BORDA = new Color(0x342A23);
@@ -4549,8 +4659,16 @@ public class MineServer extends JFrame {
     private volatile boolean salvandoManual;
     private javax.swing.Timer salvarTimeout;
     private javax.swing.Timer relogio;
-    private static final Pattern P_ENTROU = Pattern.compile("\\]: ([.*]?[A-Za-z0-9_]{1,16}) joined the game");
-    private static final Pattern P_SAIU = Pattern.compile("\\]: ([.*]?[A-Za-z0-9_]{1,16}) left the game");
+    // nomes de conta não original podem ter caracteres fora do padrão; o "]: " antes impede pegar mensagem de chat
+    private static final String NOME_JOGADOR = "([^\\s<>\\[\\]:]{1,40})";
+    private static final Pattern P_ENTROU = Pattern.compile("\\]: " + NOME_JOGADOR
+            + "(?: \\(formerly known as [^)]*\\))? joined the game");
+    private static final Pattern P_LOGIN = Pattern.compile("\\]: " + NOME_JOGADOR + "\\[[^\\]]*\\] logged in with entity id");
+    private static final Pattern P_SAIU = Pattern.compile("\\]: " + NOME_JOGADOR + " left the game");
+    private static final Pattern P_PERDEU = Pattern.compile("\\]: " + NOME_JOGADOR + " lost connection:");
+    private static final Pattern P_LISTA = Pattern.compile(
+            "There are (\\d+) (?:of a max(?: of)?|/) ?(\\d+) players online:?\\s*(.*)$");
+    private static final Pattern P_ANSI = Pattern.compile("\u001B\\[[0-9;?]*[A-Za-z]|§.");
 
     /** Cabeçalho, barra de status, console colorido e atalhos. Chamado no fim do construtor. */
     private void montarVisual(JSplitPane divisor, JPanel painelConsole) {
@@ -4775,15 +4893,52 @@ public class MineServer extends JFrame {
                 }
             }
         }
-        Matcher m = P_ENTROU.matcher(l);
-        if (m.find()) {
-            jogadores.add(m.group(1));
-            jogouDesdeBackup = true;
-            final String n = m.group(1);
-            SwingUtilities.invokeLater(() -> toast(n + " entrou no servidor", AZUL));
+        if (l.indexOf("joined the game") < 0 && l.indexOf("logged in with") < 0 && l.indexOf("left the game") < 0
+                && l.indexOf("lost connection") < 0) return;
+        String s = limparCores(l);
+        Matcher m = P_ENTROU.matcher(s);
+        if (!m.find()) m = P_LOGIN.matcher(s);
+        if (m.find(0)) jogadorEntrou(m.group(1));
+        m = P_SAIU.matcher(s);
+        if (!m.find()) m = P_PERDEU.matcher(s);
+        if (m.find(0)) jogadores.remove(m.group(1));
+    }
+
+    /** Tira cores ANSI e códigos § que alguns servidores com mods mandam junto do texto. */
+    static String limparCores(String l) {
+        return l.indexOf('\u001B') < 0 && l.indexOf('§') < 0 ? l : P_ANSI.matcher(l).replaceAll("");
+    }
+
+    private void jogadorEntrou(String n) {
+        jogouDesdeBackup = true;
+        if (jogadores.add(n)) SwingUtilities.invokeLater(() -> toast(n + " entrou no servidor", AZUL));
+    }
+
+    /** Resposta do "list" que o monitor manda: corrige a lista mesmo se a mensagem de entrada não apareceu. */
+    private boolean capturarLista(String l) {
+        if (System.currentTimeMillis() - ultimaConsultaLista > 4000) return false;
+        Matcher m = P_LISTA.matcher(limparCores(l));
+        if (!m.find()) return false;
+        int qtd = Integer.parseInt(m.group(1));
+        Set<String> nomes = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for (String parte : m.group(3).split(",")) {
+            String n = parte.trim().replaceAll("\\s*\\([0-9a-fA-F-]{32,36}\\)$", "").trim();
+            if (!n.isEmpty() && !n.contains(" ")) nomes.add(n);
         }
-        m = P_SAIU.matcher(l);
-        if (m.find()) jogadores.remove(m.group(1));
+        listaRespondeu = true;
+        if (nomes.size() != qtd) return true; // formato diferente (versão antiga ou mod): não mexe
+        synchronized (jogadores) {
+            jogadores.retainAll(nomes);
+        }
+        for (String n : nomes) jogadorEntrou(n);
+        return true;
+    }
+
+    /** Comando que lista os jogadores com o nome da conta (não o apelido). */
+    private String comandoLista() {
+        int[] n = numeros(versaoServAtual == null ? "" : versaoServAtual);
+        boolean antigo = n.length >= 2 && n[0] == 1 && n[1] < 13;
+        return antigo ? "list" : "list uuids";
     }
 
     /** Botão "Salvar agora": pede ao servidor para gravar o mundo no disco (save-all flush). */
@@ -6381,6 +6536,8 @@ public class MineServer extends JFrame {
     private final JLabel desempenhoChip = new Chip("TPS --  ·  RAM --  ·  CPU --");
     private volatile double tpsAtual = -1, msptAtual = -1;
     private volatile long ultimaConsultaTps;
+    private volatile long ultimaConsultaLista;
+    private volatile boolean listaRespondeu;
     private volatile boolean tpsSemSuporte;
     private volatile int falhasTps;
     private volatile int tipoServAtual;
@@ -6509,6 +6666,10 @@ public class MineServer extends JFrame {
                 ultimaConsultaTps = System.currentTimeMillis();
                 enviar(c);
             }
+        }
+        if (ticksMonitor % 3 == 2 && online) {
+            ultimaConsultaLista = System.currentTimeMillis();
+            enviar(comandoLista());
         }
         double[] a = {tpsAtual, ram, cpu};
         synchronized (amostras) {
@@ -6649,9 +6810,13 @@ public class MineServer extends JFrame {
             }
             return true;
         }
+        if (P_TPS_DIMENSAO.matcher(s).find()) return true; // uma linha por dimensão no "neoforge tps"
         return s.contains("The game is running") || s.contains("Target tick rate") || s.contains("Percentiles:")
                 || s.contains("The game is frozen") || s.contains("is sprinting");
     }
+
+    private static final Pattern P_TPS_DIMENSAO =
+            Pattern.compile(": [0-9.,]+ TPS \\([0-9.,]+ ms/tick\\)\\s*$");
 
     private static double num(String s) {
         return Double.parseDouble(s.replace(',', '.'));
@@ -8636,7 +8801,19 @@ public class MineServer extends JFrame {
                 if (online && p != null) {
                     System.out.println("AUTOTESTE: OK, servidor " + AUTOTESTE + " ficou online em "
                             + (System.currentTimeMillis() - inicioMs) / 1000 + " s");
-                    dormir(3000);
+                    for (int i = 0; i < 40 && !listaRespondeu; i++) dormir(500);
+                    if (!listaRespondeu) {
+                        System.out.println("AUTOTESTE: FALHOU, o servidor não respondeu ao \"" + comandoLista()
+                                + "\" (contagem de jogadores)");
+                        enviar("stop");
+                        dormir(15000);
+                        System.exit(1);
+                    }
+                    System.out.println("AUTOTESTE: contagem de jogadores OK (" + jogadores.size() + " online)");
+                    File d = dirAtual;
+                    if (d != null && tipoServAtual != 0) {
+                        System.out.println("AUTOTESTE: mod de skins = " + listaMods(d, "mods-skin.txt"));
+                    }
                     enviar("stop");
                     try {
                         if (!p.waitFor(120, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
@@ -9447,7 +9624,7 @@ public class MineServer extends JFrame {
                 setText("<html><b>" + escaparHtml(n) + "</b>"
                         + (op ? "&nbsp;&nbsp;<font color='#f59e0b'>OP</font>" : "")
                         + (bedrock ? "&nbsp;&nbsp;<font color='#60a5fa'>Bedrock</font>" : "") + "</html>");
-                setIcon(new CabecaIcone(n));
+                setIcon(cabecaDe(n));
                 setIconTextGap(10);
                 setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
                 return this;
@@ -9730,6 +9907,37 @@ public class MineServer extends JFrame {
 
     private static String escaparHtml(String s) {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    private final Map<String, Icon> cabecas = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Rosto da skin de verdade (mc-heads.net, pelo nome); enquanto carrega ou sem internet, o rostinho desenhado. */
+    private Icon cabecaDe(String nome) {
+        String k = nome.toLowerCase(Locale.ROOT);
+        Icon ic = cabecas.get(k);
+        if (ic != null) return ic;
+        Icon padrao = new CabecaIcone(nome);
+        cabecas.put(k, padrao);
+        if (nome.matches("[A-Za-z0-9_]{1,16}")) {
+            new Thread(() -> {
+                try {
+                    URLConnection c = new URL("https://mc-heads.net/avatar/" + nome + "/24").openConnection();
+                    c.setConnectTimeout(6000);
+                    c.setReadTimeout(8000);
+                    c.setRequestProperty("User-Agent", "Fogueira/" + VERSAO_APP);
+                    java.awt.image.BufferedImage img;
+                    try (InputStream in = c.getInputStream()) {
+                        img = javax.imageio.ImageIO.read(in);
+                    }
+                    if (img == null) return;
+                    Image esc = img.getWidth() == 24 ? img : img.getScaledInstance(24, 24, Image.SCALE_FAST);
+                    cabecas.put(k, new ImageIcon(esc));
+                    SwingUtilities.invokeLater(onlineList::repaint);
+                } catch (Exception ignored) {
+                }
+            }, "cabeca").start();
+        }
+        return padrao;
     }
 
     /** Rostinho quadrado (estilo Minecraft) com a cor tirada do nome. */
